@@ -4,7 +4,7 @@ import { GuestScreen } from '@/components/auth/MembersOnly';
 import { StatsPage } from '@/components/stats/StatsPage';
 import { useIsGuest } from '@/hooks/useAuth';
 
-/** Stats tab. The selected stat lives in the URL (`/stats?stat=studios`) so it's linkable. */
+/** Stats (opened from Profile; was a tab until Rate Rush, 000055). The selected stat lives in the URL (`/stats?stat=studios`) so it's linkable. */
 export default function StatsScreen() {
   const { stat } = useLocalSearchParams<{ stat?: string }>();
   const isGuest = useIsGuest();

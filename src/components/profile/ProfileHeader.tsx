@@ -14,6 +14,7 @@ import { shownName } from '@/utils/nameRules';
 import { TOUCH_SLOP } from '@/utils/platform';
 
 import { ProfilePlatforms } from './ProfilePlatforms';
+import { RateRushBadgesRow } from '@/components/play/RateRushBadges';
 
 type ProfileHeaderProps = {
   profile: Profile;
@@ -60,6 +61,8 @@ export function ProfileHeader({ profile, actions }: ProfileHeaderProps) {
                 <RetroGamingPCBadge label={`${friends.data ?? '–'} friend${friends.data === 1 ? '' : 's'} ▸`} />
               </Pressable>
             </View>
+            {/* Rate Rush badges (000058): cosmetic. */}
+            <RateRushBadgesRow userId={profile.id} />
           </View>
           {actions ? <View className="flex-row flex-wrap gap-2">{actions}</View> : null}
         </View>

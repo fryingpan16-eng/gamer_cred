@@ -2,15 +2,15 @@
  * Text for the game page's generation badge (migration 000051). Pure, so it is
  * unit-tested; GenerationBadge draws it.
  */
-import { generationGroup, generationListTitle, generationTitle, isConsoleGeneration } from '@/constants/generations';
+import { GENERATION_LIST_SIZE, generationGroup, generationListTitle, generationTitle, isConsoleGeneration } from '@/constants/generations';
 import type { GenerationBadgeData } from '@/services/games';
 
 export type GenerationBadgeView = {
-  /** "Gen 6" / "PC". */
+  /** "Console Gen 6", or "PC · 2016" (the year for PC / Arcade / Mobile). */
   label: string;
-  /** Release year under PC / Arcade / Mobile; null for consoles. */
-  subLabel: string | null;
-  /** "#12" on the corner when the game is in its Top 250. */
+  /** "Top 50 ›" under the label when the list exists (the badge opens it); null otherwise. */
+  linkText: string | null;
+  /** "12" in the halo on the corner when the game is in its Top 50. */
   rankText: string | null;
   /** The long-press panel: title, then one line per fact. */
   title: string;
@@ -46,9 +46,9 @@ export function generationBadgeView(data: GenerationBadgeData): GenerationBadgeV
 
   const title = generationTitle(group);
   return {
-    label: group.short,
-    subLabel: isConsole ? null : year,
-    rankText: data.rank !== null ? `#${data.rank}` : null,
+    label: isConsole ? `Console ${group.short}` : year ? `${group.short} · ${year}` : group.short,
+    linkText: data.listId ? `Top ${GENERATION_LIST_SIZE} ›` : null,
+    rankText: data.rank !== null ? String(data.rank) : null,
     title,
     lines,
     accessibilityLabel: [title, !isConsole && year ? year : null, data.rank !== null ? `number ${data.rank} in the ${listName}` : null]

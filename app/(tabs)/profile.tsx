@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { FavoritesShowcase } from '@/components/profile/FavoritesShowcase';
 import { LikedGamesShowcase } from '@/components/profile/LikedGamesShowcase';
@@ -18,7 +18,7 @@ import { GuestScreen } from '@/components/auth/MembersOnly';
 
 /**
  * Own profile: the public gamer card (as others see it) plus editing controls.
- * Desktop: Now Playing + Top 4 (left), reviews (right). Platforms show in the header;
+ * Desktop: Now Playing + Top 4 (left), reviews (right). Stats open from here (/stats). Platforms show in the header;
  * editing them, like all settings, lives on /settings.
  */
 export default function ProfileScreen() {
@@ -70,6 +70,16 @@ export default function ProfileScreen() {
         </View>
         <View className="gap-3 md:flex-[2]">
           <ProfileRatings userId={userId} isOwner />
+          <RetroGamingPCPanel
+            title="Stats"
+            onTitlePress={() => router.push('/stats')}
+            titleAccessibilityLabel="Stats. Open charts of your gaming history"
+            headerRight={<RetroGamingPCButton variant="navigate" label="Open ▸" onPress={() => router.push('/stats')} />}
+          >
+            <Text className="text-retrogamingpc-sm text-retrogamingpc-text">
+              Charts of your gaming history: scores, platforms, studios, genres, generations, replays and more.
+            </Text>
+          </RetroGamingPCPanel>
           {isDesktop ? null : <BacklogShowcase profile={profile.data} isOwner />}
           <ProfileLists userId={userId} isOwner />
           <PublishedReviews userId={userId} isOwner />

@@ -33,6 +33,7 @@ jest.mock('@/components/home/HomeFeed', () => ({
 }));
 jest.mock('@/components/home/TrendingGames', () => ({ TrendingGames: () => mockLabel('trending-games') }));
 jest.mock('@/components/home/TrendingPosts', () => ({ TrendingPosts: () => mockLabel('trending-posts') }));
+jest.mock('@/components/play/RateRushHomeCard', () => ({ RateRushHomeCard: () => mockLabel('rate-rush-card') }));
 jest.mock('@/components/lists/HomeLists', () => ({
   FeaturedListsPanel: () => mockLabel('curated-lists'),
   YourListsPanel: () => mockLabel('your-lists'),
@@ -61,6 +62,16 @@ describe('Home tab bar', () => {
     await rerender(<HomeScreen />);
     for (const t of ['curated-lists', 'your-lists', 'list-browser']) expect(screen.getByText(t)).toBeTruthy();
     expect(screen.queryByText('feed:friends')).toBeNull();
+  });
+
+  it('the Rate Rush card is pinned on every tab', async () => {
+    const { rerender } = await render(<HomeScreen />);
+    expect(screen.getByText('rate-rush-card')).toBeTruthy();
+    for (const tab of ['friends', 'lists']) {
+      mockParams.tab = tab;
+      await rerender(<HomeScreen />);
+      expect(screen.getByText('rate-rush-card')).toBeTruthy();
+    }
   });
 
   it('tapping a tab updates the route param', async () => {

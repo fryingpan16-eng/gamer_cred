@@ -73,7 +73,7 @@ function patchCachedRating(queryClient: QueryClient, userId: string, gameId: num
  * now; the feeds and other review lists are marked stale and refresh when next
  * shown or pulled.
  */
-function invalidateAfterRating(queryClient: QueryClient, userId: string | null, gameId: number) {
+export function invalidateAfterRating(queryClient: QueryClient, userId: string | null, gameId: number) {
   // Marked stale only (no refetch storm): the sync trigger may change the score on the user's review in these.
   void queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all(), refetchType: 'none' });
   void queryClient.invalidateQueries({ queryKey: queryKeys.feed.all(), refetchType: 'none' });
@@ -88,6 +88,7 @@ function invalidateAfterRating(queryClient: QueryClient, userId: string | null, 
   // Their public ratings list (and the full table, same prefix).
   void queryClient.invalidateQueries({ queryKey: queryKeys.ratings.ofUser(userId) });
   void queryClient.invalidateQueries({ queryKey: queryKeys.library.byUser(userId) }); // Library entries show your rating (000052)
+  void queryClient.invalidateQueries({ queryKey: queryKeys.ratingHistory.byUser(userId) }); // every change is kept (000060)
 }
 
 const sameRating = (a: GameRatingEntry | null, b: GameRatingEntry | null) =>

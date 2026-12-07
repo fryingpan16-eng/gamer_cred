@@ -5,6 +5,7 @@ import { CoverTile } from '@/components/profile/CoverTile';
 import { HERO_SCORE } from '@/constants/scoreBox';
 import { useGameLikes } from '@/hooks/useLikes';
 import { QuickRating } from '@/components/rating/QuickRating';
+import { RatingHistoryLine } from '@/components/ratingHistory/RatingHistory';
 import { RetroGamingPCBadge } from '@/components/ui';
 import { GuestPrompt } from '@/components/auth/MembersOnly';
 import { useIsGuest, usePrimaryRatingScale } from '@/hooks/useAuth';
@@ -112,6 +113,7 @@ export function GameHero({ game, stats }: GameHeroProps) {
               onChange={control.setPlatform}
             />
             <ScoreScales rating={myRating.rating} primaryScale={primaryScale} omitPrimary dividerBeforeFirst className="mt-1" />
+            <RatingHistoryLine gameId={game.id} />
             <Text className="border-t pt-1 text-retrogamingpc-xs text-retrogamingpc-text-muted" style={{ borderTopColor: divider }}>
               {myRating.rating
                 ? mine.data?.latestPublished || mine.data?.draft

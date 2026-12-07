@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import {
   addListItem,
@@ -105,8 +105,9 @@ export function useUpdateList(listId: string) {
     mutationFn: (values: ListFormValues) => updateList(listId, values),
     onSettled: () => {
       invalidate();
-      // A changed rule changes this smart list's games.
+      // A changed rule changes this smart list's games; the Rate Rush game or size may change too.
       void queryClient.invalidateQueries({ queryKey: queryKeys.lists.smart(listId) });
+      invalidateListGame(queryClient, listId);
     },
   });
 }
@@ -170,7 +171,16 @@ export function useListItems(listId: string) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.lists.all(), predicate: notSmart, refetchType: 'none' });
       void queryClient.invalidateQueries({ queryKey: key });
       if (ownerId) void queryClient.invalidateQueries({ queryKey: queryKeys.lists.byUser(ownerId) });
+      invalidateListGame(queryClient, listId);
     },
+  });
+}
+
+/** The list's Rate Rush game info (size, game) is keyed per viewer (000057): refresh every copy of it. */
+function invalidateListGame(queryClient: QueryClient, listId: string) {
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.rateRush.all(),
+    predicate: (q) => q.queryKey.includes('listInfo') && q.queryKey.includes(listId),
   });
 }
 

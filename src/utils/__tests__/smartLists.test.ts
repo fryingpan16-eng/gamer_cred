@@ -44,7 +44,7 @@ describe('describeSmartRule', () => {
     ).toBe('Top 100 RPG games · S tier · the 2000s · played on Switch');
     expect(describeSmartRule({ ...DEFAULT_SMART_RULE, yearFrom: 2015, yearTo: null })).toBe('Top 500 games · 2015 onward');
     expect(describeSmartRule({ ...DEFAULT_SMART_RULE, entryTypes: ['game', 'remake'], generation: '6', limit: 250 })).toBe(
-      'Top 250 games & remakes · Gen 6',
+      'Top 250 games · Gen 6',
     );
     expect(describeSmartRule({ ...DEFAULT_SMART_RULE, rankBy: 'likes', entryTypes: ['expansion'], limit: 100 })).toBe(
       'Most liked 100 expansions',
@@ -56,6 +56,7 @@ describe('describeRequirements', () => {
   it('explains the rating bar', () => {
     expect(describeRequirements({ game: 12 })).toBe('A game needs 12+ ratings to qualify.');
     expect(describeRequirements({ game: 12, expansion: 4 })).toBe('Needs 12+ ratings (games) · 4+ ratings (expansions) to qualify.');
+    expect(describeRequirements({ game: 3, remake: 3 })).toBe('Each entry needs 3+ ratings to qualify.');
     expect(describeRequirements({})).toBe('');
   });
 });

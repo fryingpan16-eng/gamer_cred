@@ -138,6 +138,16 @@ function RootNavigator() {
           <Stack.Screen name="friends/[userId]" options={{ title: 'Friends' }} />
           <Stack.Screen name="likes/[userId]" options={{ title: 'Liked Games' }} />
           <Stack.Screen name="backlog/[userId]" options={{ title: 'Backlog' }} />
+          <Stack.Screen name="stats" options={{ title: 'Stats' }} />
+          <Stack.Screen name="play/[game]" options={{ title: 'Rate Rush' }} />
+          <Stack.Screen name="play/guess" options={{ title: 'Guess the Crowd' }} />
+          <Stack.Screen name="play/challenge/[id]" options={{ title: 'Challenge' }} />
+          <Stack.Screen name="play/list/[id]" options={{ title: 'Community game' }} />
+          <Stack.Screen name="play/results/[id]" options={{ title: 'Results' }} />
+          <Stack.Screen name="play/higher-lower" options={{ title: 'Higher or Lower' }} />
+          <Stack.Screen name="play/friend/index" options={{ title: 'Guess the Friend' }} />
+          <Stack.Screen name="play/friend/[id]" options={{ title: 'Guess the Friend' }} />
+          <Stack.Screen name="play/year" options={{ title: 'Year Guess' }} />
           {/* Titled by the screen itself once access is known (non-admins see "Not found"). */}
           <Stack.Screen name="admin/reports" options={{ title: '' }} />
         </Stack.Protected>

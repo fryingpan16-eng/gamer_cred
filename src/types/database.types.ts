@@ -35,6 +35,14 @@ export type Database = {
           backlog_visibility: 'public' | 'private';
           /** Who can see this player's Library (migration 000052; default private). */
           library_visibility: 'public' | 'private';
+          /** Who can see this player's rating history (000060). */
+          rating_history_visibility: RatingHistoryVisibility;
+          /** The pinned Rate Rush card on Home was hidden with ✕ (migration 000055; Settings brings it back). */
+          rate_rush_card_hidden: boolean;
+          /** Rate Rush practice mode (000059): scores aren't saved as ratings. */
+          rate_rush_practice: boolean;
+          /** Listed in other players' Rate Rush taste twins (migration 000056; on by default). */
+          taste_twins_visible: boolean;
           /** Changeable name, any alphabet; null = show `username` (migration 000038). */
           display_name: string | null;
           /** Server-stamped; the display name can change once a day. */
@@ -52,6 +60,10 @@ export type Database = {
           now_playing_visibility?: Database['public']['Enums']['now_playing_visibility'];
           backlog_visibility?: 'public' | 'private';
           library_visibility?: 'public' | 'private';
+          rating_history_visibility?: RatingHistoryVisibility;
+          rate_rush_card_hidden?: boolean;
+          rate_rush_practice?: boolean;
+          taste_twins_visible?: boolean;
           display_name?: string | null;
           display_name_changed_at?: Timestamp | null;
           username_chosen?: boolean;
@@ -66,6 +78,10 @@ export type Database = {
           now_playing_visibility?: Database['public']['Enums']['now_playing_visibility'];
           backlog_visibility?: 'public' | 'private';
           library_visibility?: 'public' | 'private';
+          rating_history_visibility?: RatingHistoryVisibility;
+          rate_rush_card_hidden?: boolean;
+          rate_rush_practice?: boolean;
+          taste_twins_visible?: boolean;
           display_name?: string | null;
           display_name_changed_at?: Timestamp | null;
           username_chosen?: boolean;
@@ -339,6 +355,229 @@ export type Database = {
         };
         Relationships: [];
       };
+      /** Rate Rush pool: IGDB's most played games (migration 000055). Read-only for players; igdb-proxy writes it. */
+      rate_rush_pool: {
+        Row: { game_id: number; rank: number; igdb_rating: number | null; igdb_rating_count: number; refreshed_at: Timestamp };
+        Insert: { game_id: number; rank: number; igdb_rating?: number | null; igdb_rating_count?: number; refreshed_at?: Timestamp };
+        Update: { game_id?: number; rank?: number; igdb_rating?: number | null; igdb_rating_count?: number; refreshed_at?: Timestamp };
+        Relationships: [];
+      };
+      /** Rate Rush "Didn't play" (migration 000055): private; a skip lasts 6 months. */
+      rate_rush_skips: {
+        Row: { user_id: string; game_id: number; skipped_at: Timestamp };
+        Insert: { user_id: string; game_id: number; skipped_at?: Timestamp };
+        Update: { user_id?: string; game_id?: number; skipped_at?: Timestamp };
+        Relationships: [];
+      };
+      /** Rate Rush rounds (migration 000055; kinds 000056): written through the rate_rush_start* / _answer / _undo functions. Private. */
+      rate_rush_rounds: {
+        Row: {
+          id: string;
+          user_id: string;
+          game: RateRushGameId;
+          game_ids: number[];
+          kind: RateRushRoundKind;
+          /** Themed rounds: the generation. */
+          theme: RateRushTheme | null;
+          /** Daily Rounds: the UTC day (YYYY-MM-DD). */
+          daily_day: string | null;
+          challenge_id: string | null;
+          /** Community games (000057): the list being played. */
+          list_id: string | null;
+          created_at: Timestamp;
+          finished_at: Timestamp | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          game: RateRushGameId;
+          game_ids: number[];
+          kind?: RateRushRoundKind;
+          theme?: RateRushTheme | null;
+          daily_day?: string | null;
+          challenge_id?: string | null;
+          list_id?: string | null;
+          created_at?: Timestamp;
+          finished_at?: Timestamp | null;
+        };
+        Update: { finished_at?: Timestamp | null };
+        Relationships: [];
+      };
+      rate_rush_round_items: {
+        Row: {
+          round_id: string;
+          user_id: string;
+          game_id: number;
+          outcome: RateRushOutcome;
+          rating: number | null;
+          rating_input_scale: Database['public']['Enums']['rating_scale'] | null;
+          rating_input: string | null;
+          prev_rating: number | null;
+          prev_rating_input_scale: Database['public']['Enums']['rating_scale'] | null;
+          prev_rating_input: string | null;
+          prev_platform_id: number | null;
+          answered_at: Timestamp;
+          /** Given in practice mode (000059): the score lives only in the round. */
+          practice: boolean;
+        };
+        Insert: { round_id: string; user_id: string; game_id: number; outcome: RateRushOutcome; practice?: boolean };
+        Update: { rating?: number | null };
+        Relationships: [];
+      };
+      /** Themed rounds (migration 000056): each generation's most rated games. igdb-proxy writes it. */
+      rate_rush_theme_pool: {
+        Row: { theme: RateRushTheme; game_id: number; rank: number; refreshed_at: Timestamp };
+        Insert: { theme: RateRushTheme; game_id: number; rank: number; refreshed_at?: Timestamp };
+        Update: { rank?: number; refreshed_at?: Timestamp };
+        Relationships: [];
+      };
+      /** The Daily Round's games, one set per UTC day (migration 000056). Made by rate_rush_daily_today(). */
+      rate_rush_daily: {
+        Row: { day: string; game_ids: number[]; created_at: Timestamp };
+        Insert: { day: string; game_ids: number[]; created_at?: Timestamp };
+        Update: { game_ids?: number[] };
+        Relationships: [];
+      };
+      /** Each daily game's frozen crowd number. Readable once you've guessed it, or the day after. */
+      rate_rush_daily_targets: {
+        Row: { day: string; game_id: number; crowd: number; crowd_count: number; source: 'gamercred' | 'igdb' };
+        Insert: { day: string; game_id: number; crowd: number; crowd_count?: number; source: 'gamercred' | 'igdb' };
+        Update: { crowd?: number };
+        Relationships: [];
+      };
+      /** Guess the Crowd (migration 000056): final; the server sets day and points. Owner-only. */
+      rate_rush_guesses: {
+        Row: { user_id: string; day: string; game_id: number; guess: number; points: number; guessed_at: Timestamp };
+        Insert: { user_id: string; day: string; game_id: number; guess: number };
+        Update: { guess?: number };
+        Relationships: [];
+      };
+      /** Rate Rush challenges (migration 000056): seen by the two players only. */
+      rate_rush_challenges: {
+        Row: {
+          id: string;
+          from_user: string;
+          to_user: string;
+          from_round: string | null;
+          game: RateRushGameId;
+          game_ids: number[];
+          created_at: Timestamp;
+          played_at: Timestamp | null;
+        };
+        Insert: { from_user: string; to_user: string; from_round: string; game?: RateRushGameId; game_ids?: number[] };
+        Update: { played_at?: Timestamp | null };
+        Relationships: [];
+      };
+      /** Share to Friends (migration 000056): a round summary; the server fills in everything but the round. */
+      rate_rush_shares: {
+        Row: {
+          id: string;
+          user_id: string;
+          round_id: string;
+          game: RateRushGameId;
+          kind: RateRushRoundKind;
+          theme: RateRushTheme | null;
+          rated: number;
+          skipped: number;
+          wanted: number;
+          hot_takes: number;
+          game_ids: number[];
+          created_at: Timestamp;
+        };
+        Insert: { user_id: string; round_id: string };
+        Update: { round_id?: string };
+        Relationships: [];
+      };
+      /** Community games sent to friends (migration 000057): public lists only, seen by the two players. */
+      rate_rush_list_sends: {
+        Row: { id: string; list_id: string; from_user: string; to_user: string; created_at: Timestamp };
+        Insert: { list_id: string; from_user: string; to_user: string };
+        Update: { list_id?: string };
+        Relationships: [];
+      };
+      /** A creator's feed post for a community game (migration 000057). One per list; caption is public text. */
+      rate_rush_list_posts: {
+        Row: { id: string; user_id: string; list_id: string; caption: string | null; created_at: Timestamp };
+        Insert: { user_id: string; list_id: string; caption?: string | null };
+        Update: { caption?: string | null };
+        Relationships: [];
+      };
+      /** Cosmetic profile badges (migration 000058). Written only by the database. */
+      /** Every score a player gave a game, one per UTC day (000060). Trigger-written; read per rating_history_visibility. */
+      rating_history: {
+        Row: {
+          user_id: string;
+          game_id: number;
+          rated_day: string;
+          rating: number;
+          rating_input_scale: Database['public']['Enums']['rating_scale'];
+          rating_input: string;
+          rated_at: Timestamp;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      /** Higher or Lower runs (000061). Written by rate_rush_hol_start / _guess only. */
+      rate_rush_hol_runs: {
+        Row: {
+          id: string;
+          user_id: string;
+          current_game: number;
+          current_crowd: number;
+          next_game: number | null;
+          score: number;
+          seen: number[];
+          started_at: Timestamp;
+          ended_at: Timestamp | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      /** Guess the Friend rounds (000061): private to the guesser. */
+      rate_rush_friend_rounds: {
+        Row: { id: string; user_id: string; friend_id: string; game_ids: number[]; created_at: Timestamp; finished_at: Timestamp | null };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      rate_rush_friend_guesses: {
+        Row: {
+          round_id: string;
+          user_id: string;
+          game_id: number;
+          guess: number;
+          actual: number | null;
+          actual_scale: Database['public']['Enums']['rating_scale'] | null;
+          actual_input: string | null;
+          points: number;
+          guessed_at: Timestamp;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      /** Year Guess rounds (000061). */
+      rate_rush_year_rounds: {
+        Row: { id: string; user_id: string; mode: YearGuessMode; game_ids: number[]; created_at: Timestamp; finished_at: Timestamp | null };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      /** guess / actual: a year ('1998') or a generation ('3'–'9', 'pc'). */
+      rate_rush_year_guesses: {
+        Row: { round_id: string; user_id: string; game_id: number; guess: string; actual: string | null; points: number; guessed_at: Timestamp };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      rate_rush_badges: {
+        Row: { user_id: string; badge: RateRushBadgeId; earned_at: Timestamp };
+        Insert: { user_id: string; badge: RateRushBadgeId; earned_at?: Timestamp };
+        Update: { earned_at?: Timestamp };
+        Relationships: [];
+      };
       /** "Mark as Replayed" on the game page (migration 000040): no score or text. Add or delete only. */
       game_replays: {
         Row: { id: string; user_id: string; game_id: number; platform_id: number | null; finished_on: string; created_at: Timestamp };
@@ -451,6 +690,8 @@ export type Database = {
           smart_rule: Json | null;
           /** Lists the database seeds, e.g. 'generation:6' (migration 000051); set only by the database. */
           system_key: string | null;
+          /** Rate Rush game for this list (migration 000057); null plays as Star Rush. */
+          rate_rush_game: RateRushGameId | null;
           created_at: Timestamp;
           updated_at: Timestamp;
         };
@@ -463,6 +704,7 @@ export type Database = {
           is_public?: boolean;
           pinned_rank?: number | null;
           smart_rule?: Json | null;
+          rate_rush_game?: RateRushGameId | null;
           created_at?: Timestamp;
           updated_at?: Timestamp;
         };
@@ -475,6 +717,7 @@ export type Database = {
           is_public?: boolean;
           pinned_rank?: number | null;
           smart_rule?: Json | null;
+          rate_rush_game?: RateRushGameId | null;
           created_at?: Timestamp;
           updated_at?: Timestamp;
         };
@@ -754,6 +997,206 @@ export type Database = {
           rating_input: string | null;
         }[];
       };
+      /** Rate Rush (migration 000055): the open round for this game, or a new one; null = nothing left to rate. */
+      rate_rush_start: { Args: { p_game: RateRushGameId }; Returns: Database['public']['Tables']['rate_rush_rounds']['Row'] | null };
+      rate_rush_answer: {
+        Args: {
+          p_round_id: string;
+          p_game_id: number;
+          p_outcome: RateRushOutcome;
+          p_rating?: number | null;
+          p_rating_input_scale?: Database['public']['Enums']['rating_scale'] | null;
+          p_rating_input?: string | null;
+          p_platform_id?: number | null;
+        };
+        Returns: Database['public']['Tables']['rate_rush_rounds']['Row'];
+      };
+      /** Undo the round's latest answer; the game id, or null when nothing is left to undo. */
+      rate_rush_undo: { Args: { p_round_id: string }; Returns: number | null };
+      /** Phase 2 (migration 000056). Null = nothing to deal (empty pool / list). */
+      rate_rush_start_theme: {
+        Args: { p_game: RateRushGameId; p_theme: RateRushTheme };
+        Returns: Database['public']['Tables']['rate_rush_rounds']['Row'] | null;
+      };
+      rate_rush_start_daily: { Args: { p_game: RateRushGameId }; Returns: Database['public']['Tables']['rate_rush_rounds']['Row'] | null };
+      rate_rush_start_challenge: { Args: { p_challenge_id: string }; Returns: Database['public']['Tables']['rate_rush_rounds']['Row'] };
+      rate_rush_daily_today: { Args: Record<string, never>; Returns: Database['public']['Tables']['rate_rush_daily']['Row'] | null };
+      rate_rush_guess: {
+        Args: { p_game_id: number; p_guess: number };
+        Returns: { game_id: number; guess: number; points: number; crowd: number; crowd_count: number; source: 'gamercred' | 'igdb' }[];
+      };
+      /** You + friends' totals for a day; empty until you've guessed every game. */
+      rate_rush_daily_board: {
+        Args: { p_day?: string | null };
+        Returns: { user_id: string; username: string; avatar_url: string | null; points: number; guessed: number; is_me: boolean }[];
+      };
+      rate_rush_status: {
+        Args: Record<string, never>;
+        Returns: {
+          day: string;
+          daily_size: number;
+          daily_round_id: string | null;
+          daily_game: RateRushGameId | null;
+          daily_answered: number;
+          daily_finished: boolean;
+          guessed: number;
+          guess_points: number;
+          challenges_waiting: number;
+          /** Community games sent to you that you haven't finished (000057). */
+          list_sends_waiting: number;
+        }[];
+      };
+      /** How many friends it went to (non-friends and repeats are skipped). */
+      rate_rush_send_challenge: { Args: { p_round_id: string; p_friend_ids: string[] }; Returns: number };
+      rate_rush_my_challenges: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          direction: 'sent' | 'received';
+          other_id: string;
+          other_username: string;
+          other_avatar_url: string | null;
+          game: RateRushGameId;
+          game_ids: number[];
+          created_at: Timestamp;
+          played_at: Timestamp | null;
+        }[];
+      };
+      /** Community games (000057): your round for the list, or the next 10 games; null when you've played them all. */
+      rate_rush_start_list: { Args: { p_list_id: string }; Returns: Database['public']['Tables']['rate_rush_rounds']['Row'] | null };
+      rate_rush_send_list: { Args: { p_list_id: string; p_friend_ids: string[] }; Returns: number };
+      rate_rush_my_list_sends: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          direction: 'sent' | 'received';
+          other_id: string;
+          other_username: string;
+          other_avatar_url: string | null;
+          list_id: string;
+          list_title: string;
+          game: RateRushGameId;
+          game_count: number;
+          /** The receiver's progress. */
+          answered: number;
+          created_at: Timestamp;
+        }[];
+      };
+      rate_rush_community_games: {
+        Args: { p_sort?: 'new' | 'popular'; p_search?: string | null; p_limit?: number; p_offset?: number };
+        Returns: {
+          list_id: string;
+          title: string;
+          owner_id: string;
+          owner_username: string;
+          owner_avatar_url: string | null;
+          game: RateRushGameId;
+          game_count: number;
+          players: number;
+          preview_game_ids: number[];
+          posted_at: Timestamp | null;
+          created_at: Timestamp;
+        }[];
+      };
+      rate_rush_list_info: {
+        Args: { p_list_id: string };
+        Returns: { game: RateRushGameId; game_count: number; playable: boolean; answered: number; open_round_id: string | null; players: number }[];
+      };
+      rate_rush_list_results: {
+        Args: { p_list_id: string };
+        Returns: {
+          game_id: number;
+          game_order: number;
+          my_outcome: RateRushOutcome | null;
+          my_rating: number | null;
+          players: number | null;
+          average: number | null;
+          spread: number | null;
+          creator_rating: number | null;
+        }[];
+      };
+      rate_rush_list_people: {
+        Args: { p_list_id: string };
+        Returns: { user_id: string; username: string; avatar_url: string | null; is_creator: boolean; game_id: number; rating: number }[];
+      };
+      rate_rush_badge_progress: { Args: Record<string, never>; Returns: { rated: number; generations: number }[] };
+      rating_history_changes: {
+        Args: { p_user_id: string; p_limit?: number };
+        Returns: {
+          game_id: number;
+          entries: number;
+          first_rating: number;
+          first_input_scale: Database['public']['Enums']['rating_scale'];
+          first_input: string;
+          first_at: Timestamp;
+          last_rating: number;
+          last_input_scale: Database['public']['Enums']['rating_scale'];
+          last_input: string;
+          last_at: Timestamp;
+        }[];
+      };
+      rating_history_by_year: { Args: { p_user_id: string }; Returns: { year: number; ratings: number; average: number }[] };
+      rate_rush_start_rerate: { Args: { p_game: string }; Returns: Database['public']['Tables']['rate_rush_rounds']['Row'] };
+      rate_rush_hol_start: { Args: Record<string, never>; Returns: Database['public']['Tables']['rate_rush_hol_runs']['Row'] | null };
+      rate_rush_hol_guess: {
+        Args: { p_run_id: string; p_higher: boolean };
+        Returns: {
+          correct: boolean;
+          revealed_game: number;
+          revealed_crowd: number | null;
+          run: Database['public']['Tables']['rate_rush_hol_runs']['Row'];
+        }[];
+      };
+      rate_rush_hol_board: {
+        Args: Record<string, never>;
+        Returns: { user_id: string; username: string; avatar_url: string | null; best_today: number; best_ever: number; is_me: boolean }[];
+      };
+      rate_rush_friend_start: { Args: { p_friend_id: string }; Returns: Database['public']['Tables']['rate_rush_friend_rounds']['Row'] | null };
+      rate_rush_friend_guess: {
+        Args: { p_round_id: string; p_game_id: number; p_guess: number };
+        Returns: Database['public']['Tables']['rate_rush_friend_guesses']['Row'];
+      };
+      rate_rush_year_start: { Args: { p_mode: YearGuessMode }; Returns: Database['public']['Tables']['rate_rush_year_rounds']['Row'] | null };
+      rate_rush_year_guess: {
+        Args: { p_round_id: string; p_game_id: number; p_guess: string };
+        Returns: Database['public']['Tables']['rate_rush_year_guesses']['Row'];
+      };
+      rate_rush_more_status: {
+        Args: Record<string, never>;
+        Returns: {
+          rerate_ready: number;
+          hol_best: number;
+          hol_best_today: number;
+          hol_open: boolean;
+          year_best: number;
+          generation_best: number;
+        }[];
+      };
+      rate_rush_challenge_scores: {
+        Args: { p_challenge_id: string };
+        Returns: { game_id: number; game_order: number; from_rating: number | null; to_rating: number | null }[];
+      };
+      rate_rush_taste_twins: {
+        Args: { p_limit?: number };
+        Returns: { user_id: string; username: string; avatar_url: string | null; shared: number; match: number }[];
+      };
+      rate_rush_crowd: {
+        Args: { p_game_ids: number[] };
+        Returns: { game_id: number; crowd: number | null; crowd_count: number; source: 'gamercred' | 'igdb' | null }[];
+      };
+      rate_rush_friend_ratings: {
+        Args: { p_game_ids: number[] };
+        Returns: {
+          game_id: number;
+          user_id: string;
+          username: string;
+          avatar_url: string | null;
+          rating: number;
+          rating_input_scale: Database['public']['Enums']['rating_scale'];
+          rating_input: string;
+          review_id: string | null;
+        }[];
+      };
       /** The game page's generation badge (migration 000051); null = no listed platform. */
       game_generation_badge: { Args: { p_game_id: number }; Returns: Json | null };
       stats_vs_community: { Args: { p_limit?: number }; Returns: Json };
@@ -901,7 +1344,22 @@ export type Database = {
 };
 
 /** Row returned by the friend_reviews_for_game RPC (migration 000012). */
-export type ReportTarget = 'review' | 'list' | 'rating' | 'user' | 'comment';
+/** Rate Rush games (migration 000055): Star Rush, Tier Rush, Score Rush — named by their rating scale. */
+export type RateRushGameId = 'stars' | 'tier' | 'numeric';
+/** 'kept' (000056): a rating you already had, confirmed as it is. */
+export type RateRushOutcome = 'rated' | 'kept' | 'skipped' | 'backlog';
+export type RateRushRoundKind = 'quick' | 'daily' | 'theme' | 'challenge' | 'list' | 're_rate';
+/** Who can see a player's rating history (000060). */
+export type RatingHistoryVisibility = 'private' | 'friends' | 'public';
+/** Year Guess: the release year, or the console generation (000061). */
+export type YearGuessMode = 'year' | 'generation';
+/** Cosmetic profile badges (migration 000058). */
+export type RateRushBadgeId = 'century' | 'generation_sweep' | 'completionist' | 'harsh_critic' | 'softie';
+/** Themed rounds: console generations 3–9, or PC. */
+export type RateRushTheme = '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'pc';
+
+/** 'rush_post': a community game's feed post (migration 000057). */
+export type ReportTarget = 'review' | 'list' | 'rating' | 'user' | 'comment' | 'rush_post';
 export type ReportReason = 'spam' | 'harassment' | 'hate' | 'sexual' | 'violence' | 'self_harm' | 'impersonation' | 'spoilers' | 'other';
 
 export type FriendRatingRow = {
@@ -934,7 +1392,8 @@ export type FriendReviewRow = {
 /** Row returned by the activity_feed RPC (migration 000006). */
 export type ActivityFeedRow = {
   item_key: string;
-  kind: 'review' | 'now_playing' | 'like' | 'replay';
+  /** 'rate_rush': a shared round summary (migration 000056). 'rate_rush_list': a community game post (000057). */
+  kind: 'review' | 'now_playing' | 'like' | 'replay' | 'rate_rush' | 'rate_rush_list';
   occurred_at: Timestamp;
   actor_id: string;
   actor_username: string;
@@ -953,6 +1412,12 @@ export type ActivityFeedRow = {
   is_replay: boolean;
   /** A review marked as containing spoilers (migration 000049). */
   has_spoilers: boolean;
+  /** 'rate_rush' items: the round's rated games (covers only, never scores); 'rate_rush_list': the list's first 4. Not on trending posts. */
+  game_ids?: number[] | null;
+  /** 'rate_rush_list' items (migration 000057): the list, its title and size. */
+  list_id?: string | null;
+  list_title?: string | null;
+  list_game_count?: number | null;
 };
 
 type RatingScaleValue = 'numeric' | 'tier' | 'stars' | 'rounded';

@@ -7,6 +7,10 @@ describe('activeTabName', () => {
     expect(activeTabName(['(tabs)'])).toBe('index');
     expect(activeTabName(['(tabs)', 'search'])).toBe('search');
     expect(activeTabName(['(tabs)', 'profile'])).toBe('profile');
+    expect(activeTabName(['(tabs)', 'play'])).toBe('play');
+  });
+  it('keeps Play lit during a Rate Rush round', () => {
+    expect(activeTabName(['play', '[game]'])).toBe('play');
   });
   it('highlights nothing on pushed pages', () => {
     expect(activeTabName(['game', '[id]'])).toBeNull();

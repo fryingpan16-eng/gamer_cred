@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, type ReactElement } from 'react';
 import { FlatList, RefreshControl, Text, View } from 'react-native';
 
-import { FeedItemCard } from '@/components/feed/FeedItemCard';
+import { FeedItemCard, SHARE_COVERS } from '@/components/feed/FeedItemCard';
 import { RetroGamingPCAlert, RetroGamingPCButton, RetroGamingPCCard, RetroGamingPCSpinner } from '@/components/ui';
 import { useAuthStore } from '@/hooks/useAuth';
 import { trimFeedsToFirstPage, useActivityFeed } from '@/hooks/useFeed';
@@ -46,7 +46,8 @@ export function HomeFeed({ scope, header, empty, onRefreshHeader }: HomeFeedProp
   const queryClient = useQueryClient();
   const feed = useActivityFeed(scope);
   const items = useMemo(() => feed.data?.pages.flatMap((p) => p.items) ?? [], [feed.data]);
-  const games = useGameLookup(items.map((i) => i.game_id));
+  // Shared Rate Rush rounds show a strip of their games' covers.
+  const games = useGameLookup(items.flatMap((i) => [i.game_id, ...(i.game_ids ?? []).slice(0, SHARE_COVERS)]));
   // One ♥ batch per page: loading a page never re-sends earlier ids, and no batch passes the 200-id limit.
   const likes = useReviewLikesByPage((feed.data?.pages ?? []).map((p) => p.items.flatMap((i) => (i.review_id ? [i.review_id] : []))));
   // Coming back to the feed (or pulling to refresh) reloads one page, not every page scrolled so far.
@@ -62,6 +63,7 @@ export function HomeFeed({ scope, header, empty, onRefreshHeader }: HomeFeedProp
         <FeedItemCard
           item={item}
           game={games.data?.get(item.game_id)}
+          games={item.kind === 'rate_rush' || item.kind === 'rate_rush_list' ? games.data : undefined}
           viewerId={viewerId}
           like={item.review_id ? likes.get(item.review_id) : undefined}
         />

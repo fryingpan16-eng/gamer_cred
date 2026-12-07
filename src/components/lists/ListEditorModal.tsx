@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { RetroGamingPCAlert, RetroGamingPCButton, RetroGamingPCCheckbox, RetroGamingPCInput, RetroGamingPCModal } from '@/components/ui';
+import type { RateRushGameId } from '@/types/database.types';
 import { LIST_DESCRIPTION_MAX, LIST_TITLE_MAX, listFormSchema, type ListFormValues } from '@/utils/listSchemas';
+import { RATE_RUSH_GAMES, RATE_RUSH_LIST_MAX } from '@/utils/rateRush';
 import { DEFAULT_SMART_RULE, describeSmartRule, type SmartRule } from '@/utils/smartLists';
 
 import { SmartRuleFields, type SmartRuleDraft, type SmartRuleErrors } from './SmartRuleFields';
@@ -15,13 +17,15 @@ type ListEditorModalProps = {
   pinned?: boolean;
   /** Viewer is an app admin: new lists may be smart lists (and smart lists keep their rule editable). */
   allowSmart?: boolean;
+  /** Games in the list now (editing), for the Rate Rush size note. */
+  gameCount?: number;
   saving: boolean;
   error: string | null;
   onSave: (values: ListFormValues) => void;
   onClose: () => void;
 };
 
-const EMPTY: ListFormValues = { title: '', description: '', isRanked: false, isPublic: true, smartRule: null };
+const EMPTY: ListFormValues = { title: '', description: '', isRanked: false, isPublic: true, smartRule: null, rateRushGame: null };
 
 const toDraft = (rule: SmartRule): SmartRuleDraft => ({
   ...rule,
@@ -37,7 +41,7 @@ const fromDraft = (d: SmartRuleDraft) => ({
   limit: d.limit === '' ? 0 : Number(d.limit),
 });
 
-function EditorBody({ initial, pinned, allowSmart = false, saving, error, onSave, onClose }: Omit<ListEditorModalProps, 'visible'>) {
+function EditorBody({ initial, pinned, allowSmart = false, gameCount, saving, error, onSave, onClose }: Omit<ListEditorModalProps, 'visible'>) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [isRanked, setRanked] = useState(initial?.isRanked ?? EMPTY.isRanked);
@@ -48,6 +52,7 @@ function EditorBody({ initial, pinned, allowSmart = false, saving, error, onSave
   const [smart, setSmart] = useState(Boolean(initial?.smartRule));
   const [rule, setRule] = useState<SmartRuleDraft>(toDraft(initial?.smartRule ?? DEFAULT_SMART_RULE));
   const [ruleErrors, setRuleErrors] = useState<SmartRuleErrors>({});
+  const [rateRushGame, setRateRushGame] = useState<RateRushGameId>(initial?.rateRushGame ?? 'stars');
 
   const submit = () => {
     const smartRule = smart ? fromDraft(rule) : null;
@@ -56,7 +61,7 @@ function EditorBody({ initial, pinned, allowSmart = false, saving, error, onSave
       smart && title.trim() === '' && smartRule
         ? describeSmartRule({ ...DEFAULT_SMART_RULE, ...smartRule, limit: smartRule.limit || 500 })
         : title;
-    const parsed = listFormSchema.safeParse({ title: finalTitle, description, isRanked, isPublic, smartRule });
+    const parsed = listFormSchema.safeParse({ title: finalTitle, description, isRanked, isPublic, smartRule, rateRushGame });
     if (!parsed.success) {
       const next: { title?: string; description?: string } = {};
       const nextRule: SmartRuleErrors = {};
@@ -123,6 +128,12 @@ function EditorBody({ initial, pinned, allowSmart = false, saving, error, onSave
           disabled={saving}
         />
       )}
+      <RateRushGamePicker
+        value={rateRushGame}
+        onChange={setRateRushGame}
+        disabled={saving}
+        size={smart ? (rule.limit === '' ? null : Number(rule.limit)) : (gameCount ?? null)}
+      />
       <RetroGamingPCCheckbox
         checked={isPublic}
         onToggle={() => setPublic((v) => !v)}
@@ -145,7 +156,49 @@ function EditorBody({ initial, pinned, allowSmart = false, saving, error, onSave
   );
 }
 
-/** Create or edit a list's title, description, ranking and visibility. */
+/**
+ * Rate Rush game (migration 000057): which game players rate this list's games
+ * in. Lists of up to 100 games can be played; a longer one says so.
+ */
+function RateRushGamePicker({
+  value,
+  onChange,
+  disabled,
+  size,
+}: {
+  value: RateRushGameId;
+  onChange: (game: RateRushGameId) => void;
+  disabled: boolean;
+  /** Games in the list (or a smart rule's limit); null = not known yet. */
+  size: number | null;
+}) {
+  const tooLong = size !== null && size > RATE_RUSH_LIST_MAX;
+  return (
+    <View className="gap-1.5">
+      <Text className="retrogamingpc-label">Rate Rush game</Text>
+      <View className="flex-row flex-wrap gap-1.5" accessibilityRole="radiogroup" accessibilityLabel="Rate Rush game">
+        {RATE_RUSH_GAMES.map((g) => (
+          <RetroGamingPCButton
+            key={g.id}
+            variant={g.id === value ? 'primary' : 'default'}
+            label={g.name}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: g.id === value, disabled }}
+            disabled={disabled}
+            onPress={() => onChange(g.id)}
+          />
+        ))}
+      </View>
+      <Text className="text-retrogamingpc-xs text-retrogamingpc-text-muted">
+        {tooLong
+          ? `Only lists of up to ${RATE_RUSH_LIST_MAX} games can be played in Rate Rush. This one has ${size}, so it can't be played until it's shorter.`
+          : `Anyone who can see the list can play it in Rate Rush (lists of up to ${RATE_RUSH_LIST_MAX} games), rating its games in this game.`}
+      </Text>
+    </View>
+  );
+}
+
+/** Create or edit a list's title, description, ranking, visibility and Rate Rush game. */
 export function ListEditorModal({ visible, onClose, ...rest }: ListEditorModalProps) {
   return (
     <RetroGamingPCModal visible={visible} title={rest.initial ? 'Edit List' : 'New List'} onClose={onClose} className="max-w-[480px]">

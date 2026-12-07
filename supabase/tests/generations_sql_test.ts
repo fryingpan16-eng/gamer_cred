@@ -1,12 +1,12 @@
 /**
  * Migration 000051: console generations — each game's group, the seeded
- * "Top 250" lists, the game page badge and the Stats breakdown.
+ * "Top 50" lists, the game page badge and the Stats breakdown.
  *   cd supabase/tests && deno test -A
  */
 import type { PGlite } from '@electric-sql/pglite';
 import { assertEquals, assertRejects } from '@std/assert';
 
-import { GENERATION_GROUPS, generationListTitle } from '../../src/constants/generations.ts';
+import { GENERATION_GROUPS, GENERATION_LIST_SIZE, generationGroup, generationListTitle } from '../../src/constants/generations.ts';
 import { asOwner, asUser, freshDb, ME, numeric, OTHER } from './_setup.ts';
 
 type Badge = {
@@ -94,7 +94,7 @@ Deno.test('the seeded lists: one per group, titled like the app, owned by the ow
     assertEquals(row.title, generationListTitle(g));
     assertEquals([row.user_id, row.is_public, row.is_ranked], [ME, true, true]);
     assertEquals(row.smart_rule.generation, g.key);
-    assertEquals(row.smart_rule.limit, 250);
+    assertEquals(row.smart_rule.limit, GENERATION_LIST_SIZE);
     assertEquals(row.smart_rule.entryTypes, ['game', 'remake']);
   }
   // Seeding again changes nothing.
@@ -215,4 +215,23 @@ Deno.test('backfill: release order from cached game records; launch platform = t
       [2, [167], [167], 1],
     ],
   );
+});
+
+Deno.test('000054: lists seeded as Top 250 become Top 50 (a renamed list keeps its name)', async () => {
+  const db = await freshDb({ through: 53 });
+  await asOwner(db, `insert into public.app_admins (user_id, is_owner) values ('${ME}', true)`);
+  await asOwner(db, `update public.lists set title = 'My PC picks' where system_key = 'generation:pc'`);
+  await db.exec(await Deno.readTextFile(new URL('../migrations/000054_generation_top_50.sql', import.meta.url)));
+  const rows = await asOwner<{ system_key: string; title: string; smart_rule: Record<string, unknown> }>(
+    db,
+    `select system_key, title, smart_rule from public.lists where system_key is not null`,
+  );
+  assertEquals(rows.length, GENERATION_GROUPS.length);
+  for (const row of rows) {
+    assertEquals(row.smart_rule.limit, 50);
+    if (row.system_key === 'generation:pc') assertEquals(row.title, 'My PC picks');
+    else assertEquals(row.title, generationListTitle(generationGroup(row.system_key.slice('generation:'.length))!));
+  }
+  // Worked out straight away, so badges keep their ranks.
+  assertEquals((await asOwner(db, 'select count(*)::int as n from public.smart_list_cache')).at(0), { n: GENERATION_GROUPS.length });
 });

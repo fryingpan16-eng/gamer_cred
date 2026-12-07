@@ -117,14 +117,14 @@ const GRANTS = `
 const migration = (name: string) => Deno.readTextFile(new URL(`../migrations/${name}`, import.meta.url));
 
 /** Fresh database. `beforeMigrations` runs between the stub schema and 000014 (e.g. cache rows for the backfill). */
-export async function freshDb(opts: { beforeMigrations?: string; through?: 14 | 15 | 16 | 17 | 19 | 20 | 21 | 22 | 23 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 } = {}): Promise<PGlite> {
+export async function freshDb(opts: { beforeMigrations?: string; through?: 14 | 15 | 16 | 17 | 19 | 20 | 21 | 22 | 23 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 } = {}): Promise<PGlite> {
   const db = new PGlite({ extensions: { pg_trgm } });
   await db.exec(BASE_SCHEMA);
   await db.exec(`insert into auth.users (id) values ('${ME}'), ('${OTHER}'), ('${THIRD}');
     insert into public.profiles (id, username) values ('${ME}', 'myself'), ('${OTHER}', 'other'), ('${THIRD}', 'third');`);
   if (opts.beforeMigrations) await db.exec(opts.beforeMigrations);
   await db.exec(await migration('000014_games_and_stats.sql'));
-  const through = opts.through ?? 52;
+  const through = opts.through ?? 61;
   if (through >= 15) await db.exec(await migration('000015_quick_ratings.sql'));
   if (through >= 16) await db.exec(await migration('000016_public_ratings_and_platform.sql'));
   if (through >= 17) await db.exec(await migration('000017_user_ratings_table.sql'));
@@ -182,6 +182,15 @@ export async function freshDb(opts: { beforeMigrations?: string; through?: 14 | 
   if (through >= 50) await db.exec(await migration('000050_app_owner.sql'));
   if (through >= 51) await db.exec(await migration('000051_generations.sql'));
   if (through >= 52) await db.exec(await migration('000052_library.sql'));
+  if (through >= 53) await db.exec(await migration('000053_generation_list_descriptions.sql'));
+  if (through >= 54) await db.exec(await migration('000054_generation_top_50.sql'));
+  if (through >= 55) await db.exec(await migration('000055_rate_rush.sql'));
+  if (through >= 56) await db.exec(await migration('000056_rate_rush_social.sql'));
+  if (through >= 57) await db.exec(await migration('000057_rate_rush_community.sql'));
+  if (through >= 58) await db.exec(await migration('000058_rate_rush_badges.sql'));
+  if (through >= 59) await db.exec(await migration('000059_rate_rush_practice.sql'));
+  if (through >= 60) await db.exec(await migration('000060_rating_history.sql'));
+  if (through >= 61) await db.exec(await migration('000061_play_games.sql'));
   await db.exec(GRANTS);
   // GRANTS re-grants every table; 000044 takes the cache back from the API roles.
   if (through >= 44) await db.exec('revoke all on public.igdb_cache from authenticated;');

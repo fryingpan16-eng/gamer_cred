@@ -13,7 +13,7 @@ export const SUPPORT_EMAIL = 'jjlabber16@gmail.com';
 export const TERMS_VERSION = '2026-11-10';
 
 /** Effective date of the Privacy Policy (shown on /privacy). */
-export const PRIVACY_VERSION = '2026-11-25';
+export const PRIVACY_VERSION = '2026-12-07';
 
 /** How quickly reports are reviewed (Apple expects action within 24 hours). */
 export const REPORT_RESPONSE_HOURS = 24;
@@ -95,7 +95,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     title: 'What we collect',
     paragraphs: [
       'Account: your email address, password (stored only as a secure hash by our database provider), username and display name. If you sign in with Google, we receive your email address from Google.',
-      'What you add: your profile picture, ratings, reviews and drafts, comments, likes, lists, backlog, your Library (games you own, with platform and format), Now Playing, replays, favourites, platforms and PC specs, friends, blocks, reports you make, and your settings (theme, rating scale, privacy).',
+      'What you add: your profile picture, ratings and your rating history (every score you\'ve given a game, with the date), reviews and drafts, comments, likes, lists, backlog, your Library (games you own, with platform and format), Rate Rush play (your rounds, the games you marked Didn\'t play, your Guess the Crowd guesses, challenges and community games you send or get, rounds you share, community games you post with their captions, the badges you earn, scores you give in practice mode, and your Higher or Lower runs, Guess the Friend and Year Guess guesses), Now Playing, replays, favourites, platforms and PC specs, friends, blocks, reports you make, and your settings (theme, rating scale, privacy).',
       'Safety and security: when you accepted the terms, counters that limit how often actions can be repeated, and records of moderation decisions.',
       'We don’t collect your location, contacts, or device advertising ID.',
     ],
@@ -103,7 +103,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
   {
     title: 'What other players can see',
     paragraphs: [
-      'Your username, display name, profile picture, ratings, published reviews, comments, public lists and activity are visible to other signed-in players (and guests), except players you block or who block you. Your Now Playing and backlog follow your choices in Settings → Privacy. Your Library is private unless you make it public (Settings → Privacy, or the Library page). Drafts, private lists, blocks, reports and your email address are never shown to other players.',
+      'Your username, display name, profile picture, ratings, published reviews, comments, public lists and activity are visible to other signed-in players (and guests), except players you block or who block you. Your Now Playing and backlog follow your choices in Settings → Privacy. Your Library is private unless you make it public (Settings → Privacy, or the Library page). Drafts, private lists, blocks, reports, your Rate Rush rounds, skipped games and guesses, and your email address are never shown to other players. Ratings you give in Rate Rush are ordinary ratings and public like the rest, unless you turn on practice mode (Settings → Rate Rush): practice scores aren\'t saved as ratings and only show in Rate Rush, to a friend you played a challenge with and in the results of a community game you played. In Rate Rush, your friends see your Guess the Crowd total for the day, a challenge is seen by the two of you, and a round you choose to share shows in your friends\' feeds (how many games you rated and their covers, never single scores). Your rating history is private unless you share it with friends or everyone (Settings → Privacy). Your Higher or Lower best scores show to your friends; your Guess the Friend and Year Guess guesses are only yours, and a friend never sees what you guessed about them. Players whose ratings are close to yours may see you as a taste twin (your name, picture and how closely you match); turn this off in Settings → Privacy. Anyone who can see one of your lists can play it in Rate Rush: its results show everyone\'s totals (how many played, the average score), name only the list\'s creator and the player\'s own friends, and count everyone else without naming them. A community game you post (with its caption) shows in the Community and Friends feeds until you take it down or make the list private, and a game you send waits for the friends you picked. Rate Rush badges show on your profile.',
       'Likes on reviews and comments are private: only the writer sees how many they got.',
     ],
   },

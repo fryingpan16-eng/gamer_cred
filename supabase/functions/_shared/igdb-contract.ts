@@ -169,6 +169,25 @@ export type IgdbCompanyDetailResponse = {
   fetchedAt: string;
 };
 
+/** Themed rounds (migration 000056): one console generation, or PC. */
+export const RATE_RUSH_THEMES = ['3', '4', '5', '6', '7', '8', '9', 'pc'] as const;
+export type RateRushTheme = (typeof RATE_RUSH_THEMES)[number];
+
+/**
+ * Rate Rush pool (migration 000055): make sure IGDB's most played games are
+ * loaded; with a generation (000056), that generation's most rated games.
+ */
+export type RateRushPoolRequest = { action: 'popular'; entity_type: 'games'; generation?: RateRushTheme };
+
+export type RateRushPoolResponse = {
+  /** Games in the pool (0 = not built yet and the build failed). */
+  size: number;
+  /** When the pool was last rebuilt (ISO), null if never. */
+  refreshedAt: string | null;
+  /** True when a rebuild is running in the background. */
+  refreshing: boolean;
+};
+
 export type IgdbLookupResponse = {
   entity_type: 'games';
   results: IgdbGameResult[];

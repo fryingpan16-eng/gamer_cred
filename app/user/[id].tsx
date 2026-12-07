@@ -2,6 +2,7 @@ import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 
 import { FavoritesShowcase } from '@/components/profile/FavoritesShowcase';
+import { RatingChangesPanel } from '@/components/ratingHistory/RatingHistory';
 import { LikedGamesShowcase } from '@/components/profile/LikedGamesShowcase';
 import { BacklogShowcase } from '@/components/backlog/BacklogShowcase';
 import { LibraryShowcase } from '@/components/library/LibraryShowcase';
@@ -111,6 +112,7 @@ export default function UserProfileScreen() {
         </View>
         <View className="gap-3 md:flex-[2]">
           <ProfileRatings userId={player.id} isOwner={false} />
+          <RatingChangesPanel userId={player.id} />
           {isDesktop ? null : <BacklogShowcase profile={player} isOwner={false} />}
           <ProfileLists userId={player.id} isOwner={false} />
           <PublishedReviews userId={player.id} isOwner={false} />

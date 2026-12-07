@@ -23,7 +23,18 @@ export const listFormSchema = z.object({
   isPublic: z.boolean(),
   /** Admins only (migration 000023): fill the list from Gamer Cred ratings by this rule. */
   smartRule: smartRuleSchema.nullable().default(null),
+  /** Rate Rush game for playing the list (migration 000057); null = Star Rush. */
+  rateRushGame: z.enum(['stars', 'tier', 'numeric']).nullable().default(null),
 });
 
 export type ListFormValues = z.infer<typeof listFormSchema>;
 export type ListFormInput = z.input<typeof listFormSchema>;
+
+/** A community game's optional feed caption (migration 000057: 1–140 characters, word filter). */
+export const RATE_RUSH_CAPTION_MAX = 140;
+export const rateRushCaptionSchema = z
+  .string()
+  .transform((s) => s.trim())
+  .pipe(z.string().max(RATE_RUSH_CAPTION_MAX, `Captions can be up to ${RATE_RUSH_CAPTION_MAX} characters.`))
+  .refine((v) => !containsObjectionable(v), OBJECTIONABLE_MESSAGE)
+  .transform((v) => (v.length > 0 ? v : null));

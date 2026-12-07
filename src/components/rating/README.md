@@ -5,7 +5,7 @@ GamerCred has two separate actions with separate code paths:
 | | Quick rating | Full review |
 |---|---|---|
 | What | One overall score per game, entered in **your chosen scale** (Settings): 1–100, Tier, Stars (½ steps) or Rounded /10 | Score + written review (draft or published), entered in the same chosen scale |
-| Where it's set | The **game page** hero only (`QuickRating`). Game lists (search, studio pages, user lists) show no ratings; tapping a game opens its page | **Review Studio** only (Post tab) |
+| Where it's set | The **game page** hero (`QuickRating`) and **Rate Rush** (Play tab, see below). Game lists (search, studio pages, user lists) show no ratings; tapping a game opens its page | **Review Studio** only (Post tab) |
 | Visibility | **Public** (migration 000016). Shown on the player's profile (**Ratings** panel), in **Friends' Ratings** on game pages, and in the **Gamer Cred score** average. Never in the profile's Reviews list or the activity feed: a rating is not a review. | Published reviews are public, as before. Drafts are author-only. |
 | Played on | Platform picker under the rating (game page). Defaults to the game's **earliest release platform** in the catalog. | The review form's platform picker. A new review starts on the rating's platform. |
 | Table | `public.game_ratings` (migrations 000015–000016; public read, owner-only write) | `public.reviews` |
@@ -40,6 +40,21 @@ The value is stored as entered (canonical 1–100 + input scale + raw input), so
 - **Game page**: the **Write a review** button in the hero (`components/game/WriteReviewButton.tsx`). It opens the Review Studio for that game. Once you've published a review, it reads **Edit or review again** and the Studio asks whether to edit it or write a replay review (`utils/studioTarget.ts`).
 
 The quick-rating controls never open, embed or suggest the review form, and there are no prompts after rating.
+
+## Rate Rush (Play tab, migrations 000055–000061)
+
+A second place to set quick ratings, made for rating a big backlog fast: rounds of 10 of IGDB's most played games.
+- **Three games, one scale each:** Star Rush (stars, `QuickRating`), Tier Rush (tier chips, `QuickRating`) and Score Rush (1–100, `ScoreSlider`: drag, then − / +, then **Rate**). Ratings are stored in the game's scale like any quick rating and show in each player's own scale everywhere else.
+- **Writes:** only through `rate_rush_answer` (security invoker), which upserts `game_ratings`, so every trigger runs as usual (review sync, leaving the backlog). `rate_rush_undo` puts the previous rating back, or removes it.
+- **Played on:** your Main platform if the game came out on it, else the first of its platforms in your profile, else its first release platform (`pickPlayedOn`); changeable on the card.
+- **Games you'd rated already** (Daily Rounds and challenges deal them): the card shows your score with **Keep** (a `kept` answer: nothing is written) or pick a new score.
+- **Community games** (000057): a list played 10 cards at a time. Same cards, same writes (normal quick ratings). The list page stays score-free like every game list; scores show only on the community game's results screen (`/play/results/[id]`).
+- **Practice mode** (000059): with "Save my Rate Rush ratings to my profile" unticked, `rate_rush_answer` keeps the score in the round item (`practice = true`) and never writes `game_ratings`, so nothing outside Rate Rush sees it (no review sync, no Backlog change). The mode is per answer: Undo of a practice score only removes the item.
+- **Re-rate** (000061): a round kind (`re_rate`) of your own ratings 30+ days old. The card hides the old score until you answer (each answer keeps `prev_*`); Keep my old score = Undo + `kept`.
+- **Rating history** (000060): every change to `game_ratings` is kept in `rating_history` by a trigger, one entry per day, so the game page, Rate Rush and review scores all land there. Nothing in the app writes it.
+- **Guess the Crowd** is not a rating: guesses live in `rate_rush_guesses` and never touch `game_ratings`.
+- **The card's Write a review** is the same `WriteReviewButton` as the game page: it opens the Review Studio. Rating a card never opens a review.
+- Code: `services/rateRush.ts`, `hooks/useRateRush.ts`, `utils/rateRush.ts`, `components/play/`.
 
 ## Behaviour notes
 

@@ -11,6 +11,8 @@ import { TabItem } from './RetroGamingPCTabBar';
 
 /** Which tab is showing: `(tabs)/search` → search, `(tabs)` → index; null on pages outside the tabs. */
 export function activeTabName(segments: readonly string[]): AppTab['name'] | null {
+  // A Rate Rush round is pushed from the Play tab: keep Play lit.
+  if (segments[0] === 'play') return 'play';
   if (segments[0] !== '(tabs)') return null;
   const name = segments[1] ?? 'index';
   return APP_TABS.some((t) => t.name === name) ? (name as AppTab['name']) : 'index';

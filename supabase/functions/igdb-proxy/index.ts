@@ -13,6 +13,9 @@
  *
  *   POST … { "action": "company", "entity_type": "companies", "id": 6037 }   (studio page)
  *
+ *   POST … { "action": "popular", "entity_type": "games" }   (Rate Rush pool, weekly; migration 000055)
+ *   POST … { "action": "popular", "entity_type": "games", "generation": "8" }   (themed rounds, weekly; 000056)
+ *
  * Response: ApiEnvelope<IgdbSearchResponse | IgdbLookupResponse | IgdbDetailResponse | IgdbCompanyDetailResponse>
  *
  * Secrets (supabase secrets set …): IGDB_CLIENT_ID, IGDB_CLIENT_SECRET, RAWG_API_KEY
@@ -46,6 +49,8 @@ import {
   type IgdbGameResult,
   type IgdbLookupResponse,
   type IgdbSearchResponse,
+  type RateRushPoolResponse,
+  type RateRushTheme,
 } from '../_shared/igdb-contract.ts';
 
 import {
@@ -85,6 +90,21 @@ import {
   type RawRemaster,
 } from './remasters.ts';
 import { fetchRawgPcRequirements, RawgError, searchRawgCreators } from './rawg.ts';
+import {
+  isPoolTheme,
+  pickPopularityType,
+  POOL_CANDIDATES,
+  POOL_MIN_SIZE,
+  POOL_PAGE,
+  POOL_POPULARITY_NAME,
+  POOL_TTL_MS,
+  poolOriginalOf,
+  rankPool,
+  THEME_POOL_CANDIDATES,
+  THEME_POOL_MIN_SIZE,
+  THEME_POOL_SIZE,
+  themePoolQuery,
+} from './popular_pool.ts';
 
 // -----------------------------------------------------------------------------
 // Config
@@ -154,7 +174,8 @@ type ParsedSearch = { action: 'search'; entityType: IgdbEntityType; query: strin
 type ParsedLookup = { action: 'lookup'; ids: number[] };
 type ParsedDetail = { action: 'detail'; id: number };
 type ParsedCompany = { action: 'company'; id: number };
-type ParsedRequest = ParsedSearch | ParsedLookup | ParsedDetail | ParsedCompany;
+type ParsedPopular = { action: 'popular'; theme: RateRushTheme | null };
+type ParsedRequest = ParsedSearch | ParsedLookup | ParsedDetail | ParsedCompany | ParsedPopular;
 
 function isEntityType(value: unknown): value is IgdbEntityType {
   return typeof value === 'string' && (IGDB_ENTITY_TYPES as readonly string[]).includes(value);
@@ -180,7 +201,14 @@ async function parseRequest(req: Request): Promise<ParsedRequest> {
   if (action === 'lookup') return parseLookup(raw);
   if (action === 'detail') return parseDetail(raw);
   if (action === 'company') return parseCompany(raw);
-  if (action !== 'search') throw new HttpError(400, "action must be 'search', 'lookup', 'detail' or 'company'");
+  if (action === 'popular') {
+    if (raw.entity_type !== 'games') throw new HttpError(400, "popular supports entity_type 'games' only");
+    if (raw.generation !== undefined && raw.generation !== null && !isPoolTheme(raw.generation)) {
+      throw new HttpError(400, 'generation must be one of 3–9 or pc');
+    }
+    return { action: 'popular', theme: isPoolTheme(raw.generation) ? raw.generation : null };
+  }
+  if (action !== 'search') throw new HttpError(400, "action must be 'search', 'lookup', 'detail', 'company' or 'popular'");
 
   if (!isEntityType(raw.entity_type)) {
     throw new HttpError(400, `entity_type must be one of: ${IGDB_ENTITY_TYPES.join(', ')}`);
@@ -1127,6 +1155,173 @@ async function handleCompany(id: number, caller: Caller): Promise<Response> {
   }
 }
 
+// -----------------------------------------------------------------------------
+// Rate Rush pool (migration 000055): IGDB's most played games, rebuilt weekly
+// -----------------------------------------------------------------------------
+
+type RawPoolGame = RawGame & { rating?: number; rating_count?: number };
+
+const POOL_FIELDS = GAME_FIELDS.replace(/;$/, ',rating,rating_count;');
+
+/** One rebuild at a time per isolate (the main pool, and each generation). */
+let poolBuild: Promise<number> | null = null;
+const themeBuilds = new Map<RateRushTheme, Promise<number>>();
+
+const fetchPoolGamesByIds = async (ids: number[]) =>
+  (
+    await Promise.all(
+      chunk(ids, IGDB_PAGE_MAX).map((page) =>
+        igdbRequest<RawPoolGame[]>('games', `${POOL_FIELDS} where id = (${page.join(',')}); limit ${IGDB_PAGE_MAX};`),
+      ),
+    )
+  ).flat();
+
+/** Fold editions, remasters and other versions into their originals (fetched when missing), then curate. */
+async function foldAndCurate(raw: RawPoolGame[]) {
+  const originals = new Map<number, number>();
+  for (const g of raw) {
+    const original = poolOriginalOf(g);
+    if (original !== null) originals.set(g.id, original);
+  }
+  const present = new Set(raw.map((g) => g.id));
+  const missing = [...new Set(originals.values())].filter((id) => !present.has(id));
+  const all = missing.length > 0 ? [...raw, ...(await fetchPoolGamesByIds(missing))] : raw;
+  const { kept } = await curateGames(all, curationDeps);
+  return { originals, keptById: new Map(kept.map((g) => [g.id, g])) };
+}
+
+/** Fetch the most played ids, fold versions into their originals, curate, and replace the pool table. */
+async function buildPool(db: ReturnType<typeof cacheClient>): Promise<number> {
+  const types = await igdbRequest<{ id: number; name?: string; popularity_source?: number; external_popularity_source?: number }[]>(
+    'popularity_types',
+    'fields *; limit 100;',
+  );
+  const typeId = pickPopularityType(types);
+  if (typeId === null) throw new HttpError(502, `IGDB has no "${POOL_POPULARITY_NAME}" popularity`);
+
+  const ranked: number[] = [];
+  for (let offset = 0; offset < POOL_CANDIDATES; offset += POOL_PAGE) {
+    const page = await igdbRequest<{ game_id?: number }[]>(
+      'popularity_primitives',
+      `fields game_id,value; where popularity_type = ${typeId}; sort value desc; limit ${POOL_PAGE}; offset ${offset};`,
+    );
+    for (const row of page) if (typeof row.game_id === 'number' && !ranked.includes(row.game_id)) ranked.push(row.game_id);
+    if (page.length < POOL_PAGE) break;
+  }
+
+  const { originals, keptById } = await foldAndCurate(await fetchPoolGamesByIds(ranked));
+  const pool = rankPool(ranked, originals, keptById);
+  if (pool.length < POOL_MIN_SIZE) throw new HttpError(502, `IGDB popularity returned only ${pool.length} games`);
+
+  // The pool's games double as per-game records (covers, names, platforms in public.games).
+  const startedAt = new Date().toISOString();
+  await cacheGameRecords(db, mapGames(pool.map((p) => keptById.get(p.gameId)!)), startedAt);
+  for (const rows of chunk(pool, 500)) {
+    const { error } = await db.from('rate_rush_pool').upsert(
+      rows.map((p) => ({
+        game_id: p.gameId,
+        rank: p.rank,
+        igdb_rating: p.igdbRating,
+        igdb_rating_count: p.igdbRatingCount,
+        refreshed_at: startedAt,
+      })),
+      { onConflict: 'game_id' },
+    );
+    if (error) throw new HttpError(500, `Could not save the Rate Rush pool: ${error.message}`);
+  }
+  const { error: pruneError } = await db.from('rate_rush_pool').delete().lt('refreshed_at', startedAt);
+  if (pruneError) console.error('[igdb-proxy] pool prune failed', pruneError.message);
+  console.info(`[igdb-proxy] Rate Rush pool rebuilt: ${pool.length} games`);
+  return pool.length;
+}
+
+function rebuildPoolOnce(db: ReturnType<typeof cacheClient>): Promise<number> {
+  poolBuild ??= buildPool(db).finally(() => {
+    poolBuild = null;
+  });
+  return poolBuild;
+}
+
+/** One generation's list for themed rounds (000056): its most rated games, folded and curated. */
+async function buildThemePool(db: ReturnType<typeof cacheClient>, theme: RateRushTheme): Promise<number> {
+  const { data: platforms, error: platformError } = await db.from('platform_generations').select('platform_id').eq('generation', theme);
+  if (platformError) throw new HttpError(500, `Could not read the generation's platforms: ${platformError.message}`);
+  const platformIds = (platforms ?? []).map((p) => Number(p.platform_id)).filter((id) => Number.isSafeInteger(id) && id > 0);
+  if (platformIds.length === 0) throw new HttpError(500, `No platforms for generation ${theme}`);
+
+  const raw: RawPoolGame[] = [];
+  for (let offset = 0; offset < THEME_POOL_CANDIDATES; offset += POOL_PAGE) {
+    const page = await igdbRequest<RawPoolGame[]>('games', themePoolQuery(POOL_FIELDS, platformIds, offset));
+    raw.push(...page);
+    if (page.length < POOL_PAGE) break;
+  }
+  const ranked = [...new Set(raw.map((g) => g.id))];
+  const { originals, keptById } = await foldAndCurate(raw);
+  const pool = rankPool(ranked, originals, keptById, THEME_POOL_SIZE);
+  if (pool.length < THEME_POOL_MIN_SIZE) throw new HttpError(502, `IGDB returned only ${pool.length} games for generation ${theme}`);
+
+  // Their records carry the platforms the database reads each game's generation from.
+  const startedAt = new Date().toISOString();
+  await cacheGameRecords(db, mapGames(pool.map((p) => keptById.get(p.gameId)!)), startedAt);
+  const { error } = await db.from('rate_rush_theme_pool').upsert(
+    pool.map((p) => ({ theme, game_id: p.gameId, rank: p.rank, refreshed_at: startedAt })),
+    { onConflict: 'theme,game_id' },
+  );
+  if (error) throw new HttpError(500, `Could not save the generation list: ${error.message}`);
+  const { error: pruneError } = await db.from('rate_rush_theme_pool').delete().eq('theme', theme).lt('refreshed_at', startedAt);
+  if (pruneError) console.error('[igdb-proxy] theme pool prune failed', pruneError.message);
+  console.info(`[igdb-proxy] Rate Rush generation ${theme} rebuilt: ${pool.length} games`);
+  return pool.length;
+}
+
+function rebuildThemeOnce(db: ReturnType<typeof cacheClient>, theme: RateRushTheme): Promise<number> {
+  let build = themeBuilds.get(theme);
+  if (!build) {
+    build = buildThemePool(db, theme).finally(() => themeBuilds.delete(theme));
+    themeBuilds.set(theme, build);
+  }
+  return build;
+}
+
+/**
+ * Make sure the pool (or one generation's list) exists: build it now when
+ * missing, in the background when it's a week old.
+ */
+async function handlePopular(caller: Caller, theme: RateRushTheme | null): Promise<Response> {
+  if (caller.guest) throw new HttpError(403, 'Sign up to play Rate Rush.');
+  const db = cacheClient();
+  let query = db
+    .from(theme ? 'rate_rush_theme_pool' : 'rate_rush_pool')
+    .select('refreshed_at', { count: 'exact' })
+    .order('refreshed_at', { ascending: false })
+    .limit(1);
+  if (theme) query = query.eq('theme', theme);
+  const { data, count, error } = await query;
+  if (error) throw new HttpError(500, `Could not read the Rate Rush pool: ${error.message}`);
+  const size = count ?? 0;
+  const refreshedAt = (data?.[0]?.refreshed_at as string | undefined) ?? null;
+  const ageMs = refreshedAt ? Date.now() - new Date(refreshedAt).getTime() : Infinity;
+  const minSize = theme ? THEME_POOL_MIN_SIZE : POOL_MIN_SIZE;
+  const rebuild = () => (theme ? rebuildThemeOnce(db, theme) : rebuildPoolOnce(db));
+  const building = theme ? themeBuilds.has(theme) : poolBuild !== null;
+
+  if (size >= minSize && ageMs < POOL_TTL_MS) {
+    const body: RateRushPoolResponse = { size, refreshedAt, refreshing: building };
+    return respond(200, { success: true, data: body }, { 'X-Cache': 'HIT' });
+  }
+  if (size >= minSize) {
+    // A week old: keep playing on it while a fresh one is built.
+    await caller.chargeUpstream();
+    runInBackground(rebuild(), theme ? `Rate Rush generation ${theme} rebuild` : 'Rate Rush pool rebuild');
+    const body: RateRushPoolResponse = { size, refreshedAt, refreshing: true };
+    return respond(200, { success: true, data: body }, { 'X-Cache': 'REVALIDATING' });
+  }
+  await caller.chargeUpstream();
+  const built = await rebuild();
+  const body: RateRushPoolResponse = { size: built, refreshedAt: new Date().toISOString(), refreshing: false };
+  return respond(200, { success: true, data: body }, { 'X-Cache': 'MISS' });
+}
+
 /** Per signed-in user (migration 000026). Search is debounced; a studio page or a 500-game smart list is ~10 calls. */
 const RATE_LIMIT_PER_MINUTE = 120;
 /** Guests (anonymous sign-in, migration 000027) browse with a tighter limit. */
@@ -1200,6 +1395,7 @@ async function handle(req: Request): Promise<Response> {
   if (parsed.action === 'lookup') return handleLookup(parsed.ids, caller);
   if (parsed.action === 'detail') return handleDetail(parsed.id, caller);
   if (parsed.action === 'company') return handleCompany(parsed.id, caller);
+  if (parsed.action === 'popular') return handlePopular(caller, parsed.theme);
   const { entityType, query, limit } = parsed;
 
   const db = cacheClient();

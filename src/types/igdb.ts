@@ -28,6 +28,8 @@ export {
   type IgdbDetailRequest,
   type IgdbDetailResponse,
   type IgdbGameDetail,
+  type RateRushPoolRequest,
+  type RateRushPoolResponse,
   type SystemRequirementLine,
   type SystemRequirements,
   type IgdbCompanyResult,

@@ -140,7 +140,10 @@ function yearsText(from: number | null, to: number | null): string | null {
 /** Plain-English rule, e.g. "Top 500 RPG games · S tier · the 2000s · played on Switch". */
 export function describeSmartRule(rule: SmartRule): string {
   const genres = rule.genres.map((g) => SMART_GENRES.find((x) => x.value === g)?.label ?? g);
-  const types = SMART_ENTRY_TYPES.filter((t) => rule.entryTypes.includes(t.key)).map((t) => t.plural);
+  // A remake is a game: "games & remakes" reads as just "games" (the list's description can say more).
+  const types = SMART_ENTRY_TYPES.filter(
+    (t) => rule.entryTypes.includes(t.key) && !(t.key === 'remake' && rule.entryTypes.includes('game')),
+  ).map((t) => t.plural);
   const head = `${rule.rankBy === 'likes' ? 'Most liked' : 'Top'} ${rule.limit} ${genres.length > 0 ? `${genres.join(' / ')} ` : ''}${types.join(' & ')}`;
   const parts = [
     head,
@@ -157,5 +160,7 @@ export function describeRequirements(requirements: Record<string, number>): stri
   const entries = SMART_ENTRY_TYPES.filter((t) => requirements[t.key] !== undefined);
   if (entries.length === 0) return '';
   if (entries.length === 1) return `A game needs ${requirements[entries[0]!.key]}+ ratings to qualify.`;
+  const bars = new Set(entries.map((t) => requirements[t.key]));
+  if (bars.size === 1) return `Each entry needs ${requirements[entries[0]!.key]}+ ratings to qualify.`;
   return `Needs ${entries.map((t) => `${requirements[t.key]}+ ratings (${t.plural})`).join(' · ')} to qualify.`;
 }

@@ -3,7 +3,7 @@
  *
  * The database decides a game's group from its launch platforms
  * (`public.platform_generations`, `public.platform_group_of`); this file only
- * names them. The seeded "Top 250" list titles in 000051 are built from these
+ * names them. The seeded "Top 50" list titles (000051, 000054) are built from these
  * labels, and a SQL test fails if the two drift apart.
  *
  * Pure (no React Native imports) so the SQL tests can import it.
@@ -28,7 +28,7 @@ export type GenerationKey = (typeof GENERATION_GROUPS)[number]['key'];
 export type GenerationGroup = (typeof GENERATION_GROUPS)[number];
 
 /** How many games each seeded generation list ranks. */
-export const GENERATION_LIST_SIZE = 250;
+export const GENERATION_LIST_SIZE = 50;
 
 const BY_KEY = new Map<string, GenerationGroup>(GENERATION_GROUPS.map((g) => [g.key, g]));
 
@@ -45,7 +45,7 @@ export function generationTitle(group: GenerationGroup): string {
   return group.years ? `${group.label} (${group.years})` : group.label;
 }
 
-/** Title of the seeded smart list, e.g. "Top 250: 6th Generation (1998–2013)". */
+/** Title of the seeded smart list, e.g. "Top 50: 6th Generation (1998–2013)". */
 export function generationListTitle(group: GenerationGroup): string {
   return `Top ${GENERATION_LIST_SIZE}: ${generationTitle(group)}`;
 }

@@ -4,6 +4,7 @@ import { GenerationScoresStat, GenerationsStat } from './GenerationsStat';
 import { GenresStat } from './GenresStat';
 import { LikedStat } from './LikedStat';
 import { LoggedOverTimeStat } from './LoggedOverTimeStat';
+import { TasteOverTimeStat } from './TasteOverTimeStat';
 import { PlatformsStat } from './PlatformsStat';
 import { RatingDistributionStat } from './RatingDistributionStat';
 import { NumericRatingsStat, RoundedRatingsStat, StarRatingsStat, TierRatingsStat } from './RatingScaleStat';
@@ -84,6 +85,12 @@ export const STATS: readonly StatDefinition[] = [
   },
   { id: 'liked', title: 'Liked Games', description: 'What you ♥ most: series, studios, genres and decades.', component: LikedStat },
   { id: 'timeline', title: 'Logged Over Time', description: 'When you logged your games.', component: LoggedOverTimeStat },
+  {
+    id: 'taste-over-time',
+    title: 'Taste Over Time',
+    description: 'How your scores move: by year, and the games you changed your mind about.',
+    component: TasteOverTimeStat,
+  },
 ];
 
 export function findStat(id: string | undefined): StatDefinition {

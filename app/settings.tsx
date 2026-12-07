@@ -10,6 +10,7 @@ import { DeleteAccountSetting } from '@/components/settings/DeleteAccountSetting
 import { HelpSafetySetting } from '@/components/settings/HelpSafetySetting';
 import { PlatformSettings } from '@/components/settings/PlatformSettings';
 import { PrivacySetting } from '@/components/settings/PrivacySetting';
+import { RateRushSetting } from '@/components/settings/RateRushSetting';
 import { RatingScaleSetting } from '@/components/settings/RatingScaleSetting';
 import { ThemeSetting } from '@/components/settings/ThemeSetting';
 import { KeyboardAwareScrollView, RetroGamingPCAlert, RetroGamingPCButton, RetroGamingPCPanel, RetroGamingPCSpinner } from '@/components/ui';
@@ -17,7 +18,7 @@ import { useAuthStore } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
 import { GuestScreen } from '@/components/auth/MembersOnly';
 
-/** Settings (opened from the Profile tab): profile picture, appearance, hardware & platforms, ratings, privacy, account, about. */
+/** Settings (opened from the Profile tab): profile picture, appearance, hardware & platforms, ratings, Rate Rush, privacy, account, about. */
 export default function SettingsScreen() {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const isGuest = useAuthStore((s) => s.isGuest);
@@ -48,6 +49,10 @@ export default function SettingsScreen() {
 
       <RetroGamingPCPanel title="Ratings">
         <RatingScaleSetting />
+      </RetroGamingPCPanel>
+
+      <RetroGamingPCPanel title="Rate Rush">
+        <RateRushSetting />
       </RetroGamingPCPanel>
 
       <RetroGamingPCPanel title="Privacy">

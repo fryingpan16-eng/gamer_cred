@@ -12,10 +12,14 @@ describe('list form', () => {
       isRanked: true,
       isPublic: false,
       smartRule: null,
+      rateRushGame: null,
     });
     expect(listFormSchema.safeParse({ title: '   ', description: '', isRanked: false, isPublic: true }).success).toBe(false);
     expect(listFormSchema.safeParse({ title: 'x'.repeat(81), description: '', isRanked: false, isPublic: true }).success).toBe(false);
     expect(listFormSchema.safeParse({ title: 'ok', description: 'y'.repeat(1001), isRanked: false, isPublic: true }).success).toBe(false);
+    // Rate Rush game (000057).
+    expect(listFormSchema.parse({ title: 'ok', description: '', isRanked: false, isPublic: true, rateRushGame: 'tier' }).rateRushGame).toBe('tier');
+    expect(listFormSchema.safeParse({ title: 'ok', description: '', isRanked: false, isPublic: true, rateRushGame: 'dice' }).success).toBe(false);
   });
 });
 

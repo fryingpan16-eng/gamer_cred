@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { DEFAULT_SMART_RULE } from '@/utils/smartLists';
 
@@ -21,9 +21,19 @@ describe('ListEditorModal admin-only options', () => {
   });
 
   it('a non-admin editing an existing smart list sees the rule read-only, not the rule builder', async () => {
-    const initial = { title: 'Top 500 games', description: '', isRanked: true, isPublic: true, smartRule: DEFAULT_SMART_RULE };
+    const initial = { title: 'Top 500 games', description: '', isRanked: true, isPublic: true, smartRule: DEFAULT_SMART_RULE, rateRushGame: null };
     await render(<ListEditorModal {...base} initial={initial} />);
     expect(screen.getByText(/Fills itself: Top 500 games/)).toBeTruthy();
     expect(screen.queryByText('Rank by')).toBeNull();
+  });
+
+  it('picks the Rate Rush game and says when a list is too long to play', async () => {
+    const onSave = jest.fn();
+    const initial = { title: 'Huge', description: '', isRanked: false, isPublic: true, smartRule: null, rateRushGame: null };
+    await render(<ListEditorModal {...base} initial={initial} gameCount={120} onSave={onSave} />);
+    expect(screen.getByText(/This one has 120, so it can't be played/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Score Rush' }));
+    await fireEvent.press(screen.getByText('Save List'));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ rateRushGame: 'numeric' }));
   });
 });

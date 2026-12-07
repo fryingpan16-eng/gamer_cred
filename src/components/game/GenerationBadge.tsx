@@ -8,8 +8,10 @@ import { useSoftShadow } from '@/hooks/useTheme';
 import { generationBadgeView, type GenerationBadgeView } from '@/utils/generationBadge';
 import { TOUCH_SLOP } from '@/utils/platform';
 
-/** Rank tab sits over the badge's top-right corner. A style offset, never translate-* classes. */
-const RANK_OFFSET = { top: -8, right: -8 } as const;
+/** The rank halo sits over the badge's top-right corner. A style offset, never translate-* classes. */
+const HALO_OFFSET = { top: -12, right: -12 } as const;
+/** Keeps the label clear of the halo. */
+const HALO_ROOM = { paddingRight: 18 } as const;
 
 function DetailLines({ view }: { view: GenerationBadgeView }) {
   return (
@@ -24,9 +26,10 @@ function DetailLines({ view }: { view: GenerationBadgeView }) {
 }
 
 /**
- * Top-right of the game page's main card: "Gen 6", or "PC" over the release
- * year, with the game's Top 250 place on the corner. Tap opens that
- * generation's list; long-press (or hover on desktop web) shows the details.
+ * Top-right of the game page's main card: "Console Gen 6" (or "PC · 2016")
+ * over "Top 50 ›", with the game's place in that list in a halo on the corner.
+ * Tap opens that generation's list; long-press (or hover on desktop web) shows
+ * the details.
  */
 export function GenerationBadge({ gameId }: { gameId: number }) {
   const query = useGenerationBadge(gameId);
@@ -52,25 +55,27 @@ export function GenerationBadge({ gameId }: { gameId: number }) {
         onHoverIn={Platform.OS === 'web' ? () => setHovered(true) : undefined}
         onHoverOut={Platform.OS === 'web' ? () => setHovered(false) : undefined}
         hitSlop={TOUCH_SLOP}
-        className="min-h-[40px] min-w-[56px] items-center justify-center rounded border border-retrogamingpc-text-bright bg-retrogamingpc-highlight px-2.5 py-1"
-        style={shadow}
+        className="min-h-[40px] items-center justify-center rounded border border-retrogamingpc-text-bright bg-retrogamingpc-highlight px-2.5 py-1"
+        style={view.rankText ? [shadow, HALO_ROOM] : shadow}
       >
-        <Text className="text-retrogamingpc-base font-bold uppercase tracking-wider text-retrogamingpc-ink" numberOfLines={1}>
+        <Text className="text-retrogamingpc-sm font-bold text-retrogamingpc-ink" numberOfLines={1}>
           {view.label}
         </Text>
-        {view.subLabel ? (
-          <Text className="font-mono text-retrogamingpc-xs font-bold text-retrogamingpc-ink" numberOfLines={1}>
-            {view.subLabel}
+        {view.linkText ? (
+          <Text className="text-retrogamingpc-xs font-bold text-retrogamingpc-ink underline" numberOfLines={1}>
+            {view.linkText}
           </Text>
         ) : null}
         {view.rankText ? (
           <View
-            className="absolute rounded-sm border border-retrogamingpc-highlight bg-retrogamingpc-dark px-1"
-            style={RANK_OFFSET}
+            className="absolute h-7 w-7 items-center justify-center rounded-full border-2 border-retrogamingpc-highlight bg-retrogamingpc-dark"
+            style={[shadow, HALO_OFFSET]}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            <Text className="font-mono text-retrogamingpc-xs font-bold text-retrogamingpc-text-bright">{view.rankText}</Text>
+            <Text className="font-mono text-retrogamingpc-xs font-bold text-retrogamingpc-text-bright" numberOfLines={1}>
+              {view.rankText}
+            </Text>
           </View>
         ) : null}
       </Pressable>

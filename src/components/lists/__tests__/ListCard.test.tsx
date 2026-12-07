@@ -16,6 +16,7 @@ const list: ListSummary = {
   isPublic: false,
   pinnedRank: 2,
   smartRule: null,
+  rateRushGame: null,
   updatedAt: '2026-11-01T00:00:00Z',
   owner: { id: 'u1', username: 'pan', avatar_url: null },
   gameCount: 12,

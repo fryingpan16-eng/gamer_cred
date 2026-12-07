@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
 import { HomeFeed } from '@/components/home/HomeFeed';
+import { RateRushHomeCard } from '@/components/play/RateRushHomeCard';
 import { TrendingGames } from '@/components/home/TrendingGames';
 import { TrendingPosts } from '@/components/home/TrendingPosts';
 import { FeaturedListsPanel, ListBrowser, YourListsPanel } from '@/components/lists/HomeLists';
@@ -95,6 +96,7 @@ function ListsTab() {
 /**
  * Home: one tab bar at the top — Community (trending + latest), Friends
  * (friends' activity) and Lists (curated, yours, browse). `?tab=` deep-links.
+ * The Rate Rush card is pinned under the tab bar on every tab (hideable).
  */
 export default function HomeScreen() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
@@ -107,7 +109,8 @@ export default function HomeScreen() {
           <RetroGamingPCTabs items={HOME_TABS} value={active} onChange={(next) => router.setParams({ tab: next })} fill />
         </View>
       </View>
-      <View className="w-full self-center px-3 pt-2 md:max-w-[860px]">
+      <View className="w-full gap-2 self-center px-3 pt-2 md:max-w-[860px]">
+        <RateRushHomeCard />
         <GuestBanner />
       </View>
       {/* Only the visible tab is mounted, so only its data loads. */}

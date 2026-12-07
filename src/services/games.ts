@@ -45,7 +45,7 @@ const generationBadgeSchema = z.object({
   remakeOf: z.string().nullable(),
   /** Later console generations its remasters came out on. */
   remasteredFor: z.array(z.string()),
-  /** The seeded "Top 250" list for this group (null if the owner removed it). */
+  /** The seeded "Top 50" list for this group (null if the owner removed it). */
   listId: z.string().nullable(),
   /** Place on that list as of its last nightly refresh; null = not in it. */
   rank: z.number().nullable(),

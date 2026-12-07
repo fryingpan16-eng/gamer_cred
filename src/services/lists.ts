@@ -5,6 +5,7 @@
  */
 import type { PostgrestError } from '@supabase/supabase-js';
 
+import type { RateRushGameId } from '@/types/database.types';
 import type { ListFormValues } from '@/utils/listSchemas';
 import { parseSmartRule, smartListResultSchema, type SmartListResult, type SmartRule } from '@/utils/smartLists';
 
@@ -37,6 +38,8 @@ export type ListSummary = {
   pinnedRank: number | null;
   /** Admin smart list: games come from this rule, not list_items (migration 000023). */
   smartRule: SmartRule | null;
+  /** Rate Rush game for playing it (migration 000057); null = Star Rush. */
+  rateRushGame: RateRushGameId | null;
   updatedAt: string;
   owner: ListOwner | null;
   /** Games in the list (a smart list's from its saved result, smart_list_previews). */
@@ -54,7 +57,7 @@ export type ListDetail = ListSummary & {
 const PREVIEW_COUNT = 4;
 
 const SUMMARY_SELECT = `
-  id, user_id, title, description, is_ranked, is_public, pinned_rank, smart_rule, updated_at,
+  id, user_id, title, description, is_ranked, is_public, pinned_rank, smart_rule, rate_rush_game, updated_at,
   owner:profiles!lists_user_id_fkey ( id, username, avatar_url ),
   item_count:list_items ( count ),
   preview:list_items ( game_id, position )
@@ -81,6 +84,7 @@ function toSummary(row: SummaryRow): ListSummary {
     isPublic: row.is_public,
     pinnedRank: row.pinned_rank,
     smartRule: parseSmartRule(row.smart_rule),
+    rateRushGame: row.rate_rush_game,
     updatedAt: row.updated_at,
     owner: owner ?? null,
     gameCount: row.item_count[0]?.count ?? 0,
@@ -164,7 +168,7 @@ export async function fetchList(listId: string): Promise<ListDetail | null> {
   const { data, error } = await supabase
     .from('lists')
     .select(
-      `id, user_id, title, description, is_ranked, is_public, pinned_rank, smart_rule, created_at, updated_at,
+      `id, user_id, title, description, is_ranked, is_public, pinned_rank, smart_rule, rate_rush_game, created_at, updated_at,
        owner:profiles!lists_user_id_fkey ( id, username, avatar_url ),
        items:list_items ( game_id, position )`,
     )
@@ -184,6 +188,7 @@ export async function fetchList(listId: string): Promise<ListDetail | null> {
     isPublic: data.is_public,
     pinnedRank: data.pinned_rank,
     smartRule: parseSmartRule(data.smart_rule),
+    rateRushGame: data.rate_rush_game,
     createdAt: data.created_at,
     updatedAt: data.updated_at,
     owner: owner ?? null,
@@ -200,6 +205,7 @@ const listColumns = (values: ListFormValues) => ({
   is_ranked: values.smartRule !== null || values.isRanked,
   is_public: values.isPublic,
   smart_rule: values.smartRule,
+  rate_rush_game: values.rateRushGame,
 });
 
 export async function createList(userId: string, values: ListFormValues): Promise<string> {

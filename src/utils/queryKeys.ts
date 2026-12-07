@@ -136,6 +136,64 @@ export const queryKeys = {
     byUser: (userId: string) => [...queryKeys.backlog.all(), userId] as const,
   },
 
+  /** Rate Rush (migration 000055): the pool, rounds, the crowd number and friends' scores. */
+  rateRush: {
+    all: () => [...queryKeys.all, 'rateRush'] as const,
+    /** The main pool, or one generation's list (themed rounds). */
+    pool: (theme?: string) => [...queryKeys.rateRush.all(), 'pool', theme ?? 'top'] as const,
+    byUser: (userId: string) => [...queryKeys.rateRush.all(), 'user', userId] as const,
+    /** The open (or just finished) round of one source (`sourceKey`: quick + game, daily, theme, challenge). */
+    round: (userId: string, source: string) => [...queryKeys.rateRush.byUser(userId), 'round', source] as const,
+    openRounds: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'openRounds'] as const,
+    items: (userId: string, roundId: string) => [...queryKeys.rateRush.byUser(userId), 'items', roundId] as const,
+    skips: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'skips'] as const,
+    crowd: (gameIds: readonly number[]) => [...queryKeys.rateRush.all(), 'crowd', [...gameIds].sort((a, b) => a - b).join(',')] as const,
+    friends: (userId: string, gameIds: readonly number[]) =>
+      [...queryKeys.rateRush.byUser(userId), 'friends', [...gameIds].sort((a, b) => a - b).join(',')] as const,
+    /** Today's Daily, your guesses so far and challenges waiting (000056). */
+    status: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'status'] as const,
+    /** Today's Daily set: the same for everyone. */
+    daily: () => [...queryKeys.rateRush.all(), 'daily'] as const,
+    guesses: (userId: string, day: string) => [...queryKeys.rateRush.byUser(userId), 'guesses', day] as const,
+    board: (userId: string, day: string) => [...queryKeys.rateRush.byUser(userId), 'board', day] as const,
+    challenges: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'challenges'] as const,
+    challengeScores: (userId: string, challengeId: string) => [...queryKeys.rateRush.byUser(userId), 'challengeScores', challengeId] as const,
+    twins: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'twins'] as const,
+    share: (userId: string, roundId: string) => [...queryKeys.rateRush.byUser(userId), 'share', roundId] as const,
+    /** Community games (000057): a list's game, size and your progress. */
+    listInfoAll: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'listInfo'] as const,
+    listInfo: (userId: string, listId: string) => [...queryKeys.rateRush.listInfoAll(userId), listId] as const,
+    listResultsAll: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'listResults'] as const,
+    listResults: (userId: string, listId: string) => [...queryKeys.rateRush.listResultsAll(userId), listId] as const,
+    listPeopleAll: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'listPeople'] as const,
+    listPeople: (userId: string, listId: string) => [...queryKeys.rateRush.listPeopleAll(userId), listId] as const,
+    /** Your feed post for a list (or none). */
+    listPost: (userId: string, listId: string) => [...queryKeys.rateRush.byUser(userId), 'listPost', listId] as const,
+    listSends: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'listSends'] as const,
+    communityAll: () => [...queryKeys.rateRush.all(), 'community'] as const,
+    community: (sort: string, search: string) => [...queryKeys.rateRush.communityAll(), sort, search] as const,
+    /** A player's badges (000058); anyone's, so outside byUser of the viewer. */
+    badges: (userId: string) => [...queryKeys.rateRush.all(), 'badges', userId] as const,
+    badgeProgress: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'badgeProgress'] as const,
+    /** More games (000061): tiles, Higher or Lower, Guess the Friend, Year Guess. */
+    moreStatus: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'moreStatus'] as const,
+    holRun: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'holRun'] as const,
+    holBoard: (userId: string) => [...queryKeys.rateRush.byUser(userId), 'holBoard'] as const,
+    friendRound: (userId: string, friendId: string) => [...queryKeys.rateRush.byUser(userId), 'friendRound', friendId] as const,
+    friendGuesses: (userId: string, roundId: string) => [...queryKeys.rateRush.byUser(userId), 'friendGuesses', roundId] as const,
+    yearRound: (userId: string, mode: string) => [...queryKeys.rateRush.byUser(userId), 'yearRound', mode] as const,
+    yearGuesses: (userId: string, roundId: string) => [...queryKeys.rateRush.byUser(userId), 'yearGuesses', roundId] as const,
+  },
+
+  /** Every score a player gave a game (000060); read per their rating_history_visibility. */
+  ratingHistory: {
+    all: () => [...queryKeys.all, 'ratingHistory'] as const,
+    byUser: (userId: string) => [...queryKeys.ratingHistory.all(), userId] as const,
+    game: (userId: string, gameId: number) => [...queryKeys.ratingHistory.byUser(userId), 'game', gameId] as const,
+    changes: (userId: string) => [...queryKeys.ratingHistory.byUser(userId), 'changes'] as const,
+    byYear: (userId: string) => [...queryKeys.ratingHistory.byUser(userId), 'byYear'] as const,
+  },
+
   /** Owned games, one row per platform (migration 000052). */
   library: {
     all: () => [...queryKeys.all, 'library'] as const,
@@ -181,7 +239,7 @@ export const queryKeys = {
     /** Friends' ratings (quick or reviewed) — same prefix, so rating / review changes refresh both. */
     friendRatings: (viewerId: string, gameId: number) => [...queryKeys.games.friendReviewsAll(), 'ratings', viewerId, gameId] as const,
     reviewStats: (gameId: number) => [...queryKeys.games.reviewStatsAll(), gameId] as const,
-    /** Generation badge + Top 250 rank (migration 000051). */
+    /** Generation badge + Top 50 rank (migration 000051). */
     generationBadge: (gameId: number) => [...queryKeys.games.all(), 'generationBadge', gameId] as const,
     /** Batch lookup; ids are sorted so [2,1] and [1,2] share a cache entry. */
     lookup: (gameIds: readonly number[]) =>

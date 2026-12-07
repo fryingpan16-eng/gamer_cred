@@ -48,7 +48,7 @@ export function useGameReviewStats(gameId: number | null) {
 }
 
 /**
- * Generation badge + Top 250 rank. Ranks change once a night, so an hour is plenty fresh.
+ * Generation badge + Top 50 rank. Ranks change once a night, so an hour is plenty fresh.
  * Waits for the game page: its fetch is what writes the platform facts the badge reads.
  */
 export function useGenerationBadge(gameId: number | null) {

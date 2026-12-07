@@ -25,7 +25,7 @@ The look is an original early-2000s desktop game-client style: dark, high-contra
 
 ## Features
 
-The app has five tabs. Phones get a bottom tab bar; tablets and desktop get a permanent left sidebar inside a centred, fixed-width window.
+The app has five tabs: Home, Search, Play, Now Playing (Post) and Profile. Phones get a bottom tab bar; tablets and desktop get a permanent left sidebar inside a centred, fixed-width window. Stats opens from Profile.
 
 ### Home
 One tab bar at the top switches between three views:
@@ -74,8 +74,31 @@ Search covers three kinds of thing:
 - **Backlog:** games you want to play next, between Now Playing and Review Studio. Add with **+ Add** here or **+ Backlog** on any game page; remove with ✕; **🔓 Public / 🔒 Private** toggle (also in Settings → Privacy). The Now Playing game picker shows your backlog before you search. A game leaves the backlog once you rate it (a quick rating or a published review); starting it in Now Playing keeps it there, tagged "Now Playing".
 - **Drafts:** your unpublished reviews, ready to resume.
 
+### Play: Rate Rush
+A quick-rating game for working through a big backlog. A card pinned under Home's tab bar leads here (✕ hides it; Settings → Rate Rush brings it back).
+- **Four games:** **Star Rush** (½–5 stars), **Tier Rush** (tier chips) and **Score Rush** (1–100 slider with − / +) deal a round of 10 of IGDB's most played games you haven't rated, reviewed, put in your Backlog or skipped lately, leaning toward the most popular. **Guess the Crowd** plays today's Daily games: guess how everyone rated each one (½–5 stars), up to 100 points each, then see your friends' totals for the day.
+- **Daily Round:** the same 10 games for everyone each day (new at midnight UTC), played once in whichever rating game you like. Games you've rated show your score: **Keep** it or pick a new one.
+- **Themed rounds:** one console generation at a time (Gen 3 … Gen 9, PC), from each generation's own list of most rated games.
+- **Each card:** cover, title, a **Played on** picker (your Main platform or one you own first), the rating control, **Didn't play** (back after 6 months), **+ Want to play** (adds it to your Backlog), **↶ Undo**, **Game page** and **Write a review** (opens the Review Studio).
+- **After you rate:** the crowd score (GamerCred players once 5 others rated it, IGDB's community score until then), a 🌶 **Hot take** badge when you're 1.5 stars or more off, and your friends' scores (tap one for their review).
+- **Results:** your round with crowd scores, counts and hot takes, **Friend Match** (how closely you agree with each friend on these games) and your biggest disagreement. **Play another round**, or leave mid-round and resume later.
+- **Community games:** any list of up to 100 games is a Rate Rush game (**▶ Play in Rate Rush** on the list page), smart lists like the generation Top 50s included. The creator picks the game (Star / Tier / Score Rush) in the list editor; it's played 10 cards at a time and picks up where you left off. **Play → Community games** has **Create** (the normal list editor), games friends sent you, and New / Popular / search. Public lists can be **sent to friends** (they wait in the Play tab and Home card) and the creator can **Post to feed** (Community and Friends) with a short caption. **Results** show how many played, everyone's average per game and the most divisive game, side by side with the creator and your friends; other players are only counted. The list page itself shows no scores.
+- **Practice mode:** untick **Save my Rate Rush ratings to my profile** (Play tab or Settings → Rate Rush) to play without changing your ratings. Practice scores count in Rate Rush (results, friend match, challenges, community games, badges) but never show on your profile, in Stats or in a game's score, and never take a game off your Backlog. Cards and results say **Practice**; practice-rated games aren't dealt again. Keep still needs a saved rating; Didn't play and Want to play work as usual.
+- **Re-rate:** games you rated 30+ days ago come back with your old score hidden. Rate them fresh, then see then and now and how consistent you were; **Keep** the old score if you prefer it. The new score becomes your rating (unless you're in practice mode).
+- **Higher or Lower:** is the next game's crowd score higher or lower than this one's? One run until you're wrong; your best today and ever, next to your friends'.
+- **Guess the Friend:** pick a friend and guess how they rated 10 of their games (½–5 stars). Only their current ratings; they never see your guesses.
+- **Year Guess:** guess a popular game's release year (100 points, 20 off per year out) or its console generation.
+- **Badges:** cosmetic profile badges: Century (100 games rated), Generation Sweep (a themed round in every generation), Completionist (every game in a community game of 25+), Harsh Critic / Softie (10+ points below / above the crowd over your latest ratings). The Play tab shows how close you are.
+- **On phones:** a light haptic tap for every answer, a buzz when a round ends, and the card flips over to reveal the crowd (off with Reduce Motion).
+- **Social:** **⚔ Challenge a friend** sends your round's games to friends; they wait in their Play tab and Home card, are played in the same game, and show side by side once played. **Share to Friends** posts a summary (how many you rated, hot takes, covers; never single scores) to the Friends feed. **Taste twins** lists the players whose ratings match yours most, with Add Friend (Settings → Privacy takes you off other players' lists).
+- Ratings made here (outside practice mode) are ordinary quick ratings: they show on your profile, count in Stats and the game's score, and take games off your Backlog.
+- Settings → Rate Rush: practice mode, show or hide the Home card (it shows today's Daily, challenges and games from friends waiting), and reset skipped games.
+
+### Rating history
+Every score you give a game is kept (one per day; your latest is your rating). Your game page shows "Your history: 3★ (Mar 2024) → 4★ (Dec 2026)", and Stats → **Taste Over Time** shows your average score by year and the games you changed your mind about. Settings → Privacy → **Who can see my rating history**: Only me (default), Friends or Everyone; shared history shows as "Changed their mind" on your profile. Your current ratings stay public either way.
+
 ### Stats
-Charts of your own logged games, all computed in Postgres:
+Charts of your own logged games, all computed in Postgres (Profile → Stats):
 - **Gamer Profile:** a short written summary of your tastes. It's generated in the app from your stats, with no AI involved.
 - **Ratings:** one tab per scale (1–100, Tier, Stars, Rounded), always in the tier colours.
 - **Liked Games:** your likes by series, studio, genre and decade.

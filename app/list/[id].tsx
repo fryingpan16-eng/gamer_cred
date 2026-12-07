@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
 import { ListEditorModal } from '@/components/lists/ListEditorModal';
+import { ListGamePanel } from '@/components/play/ListGamePanel';
 import { MoreMenu } from '@/components/safety/MoreMenu';
 import { Thumbnail } from '@/components/search/Thumbnail';
 import { gameMetaLine } from '@/components/search/GameResultCard';
@@ -220,7 +221,7 @@ function GameRow({
   );
 }
 
-/** A game list: header, owner tools (edit, add games, reorder, delete) and admin featuring. */
+/** A game list: header, owner tools (edit, add games, reorder, delete), admin featuring and its Rate Rush game. */
 export default function ListScreen() {
   // ?add=1: just created from "New List" — open the game picker straight away.
   const params = useLocalSearchParams<{ id: string; add?: string }>();
@@ -300,8 +301,13 @@ export default function ListScreen() {
             <Text className="text-retrogamingpc-sm leading-[18px] text-retrogamingpc-text">{data.description}</Text>
           ) : null}
           {smartRule ? (
-            <View className="retrogamingpc-bevel-inset gap-0.5 bg-retrogamingpc-dark p-2">
-              <Text className="text-retrogamingpc-xs font-bold text-retrogamingpc-text">{describeSmartRule(smartRule)}</Text>
+            <View className="gap-0.5">
+              {isOwner ? (
+                <Text className="text-retrogamingpc-xs text-retrogamingpc-text-muted">
+                  <Text className="font-bold text-retrogamingpc-text">Rule: </Text>
+                  {describeSmartRule(smartRule)}
+                </Text>
+              ) : null}
               <Text className="text-retrogamingpc-xs text-retrogamingpc-text-muted">
                 {smartRule.rankBy === 'likes'
                   ? 'Ranked by how many players like each game. Recalculated once a day.'
@@ -339,6 +345,8 @@ export default function ListScreen() {
           {isAdmin.data ? <AdminPinControls list={data} /> : null}
         </View>
       </RetroGamingPCPanel>
+      {/* Rate Rush (000057): play the list, send it, post it. Score-free: scores live on the results screen. */}
+      {viewerId && (!smartRule || smart.data) ? <ListGamePanel list={data} isOwner={isOwner} /> : null}
     </View>
   );
 
@@ -405,7 +413,9 @@ export default function ListScreen() {
               isRanked: data.isRanked,
               isPublic: data.isPublic,
               smartRule,
+              rateRushGame: data.rateRushGame,
             }}
+            gameCount={gameIds.length}
             allowSmart={isAdmin.data === true}
             pinned={data.pinnedRank !== null}
             saving={update.isPending}
