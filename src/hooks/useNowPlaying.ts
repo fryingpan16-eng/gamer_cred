@@ -92,8 +92,11 @@ export function useUpdateNowPlayingSlot() {
     onError: (_error, _vars, context) => {
       if (viewerId && context) queryClient.setQueryData(queryKeys.nowPlaying.byUser(viewerId), context.previous);
     },
-    onSettled: () => {
-      if (viewerId) void queryClient.invalidateQueries({ queryKey: queryKeys.nowPlaying.byUser(viewerId) });
+    onSettled: (_data, _error, vars) => {
+      if (!viewerId) return;
+      void queryClient.invalidateQueries({ queryKey: queryKeys.nowPlaying.byUser(viewerId) });
+      // Back into Now Playing = no longer dropped (database trigger, 000068).
+      if ('gameId' in vars) void queryClient.invalidateQueries({ queryKey: queryKeys.drops.byUser(viewerId) });
     },
   });
 }

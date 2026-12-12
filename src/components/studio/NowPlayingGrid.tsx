@@ -13,11 +13,14 @@ import { useGameLookup } from '@/hooks/useGames';
 import { useNowPlaying, useRemoveNowPlayingSlot, useUpdateNowPlayingSlot } from '@/hooks/useNowPlaying';
 import { useMemberId } from '@/hooks/useAuth';
 import { useBacklog } from '@/hooks/useBacklog';
+import { useDropGame } from '@/hooks/useDrops';
+import { showToast } from '@/hooks/useToastStore';
 import { useStudioStore } from '@/hooks/useStudioStore';
 import { NOW_PLAYING_SLOTS } from '@/services/nowPlaying';
 import type { NowPlaying, NowPlayingSlot } from '@/types/database.types';
 import { slotRating } from '@/utils/ratingColumns';
 
+import { DropGameModal } from './DropGameModal';
 import { GamePickerModal } from './GamePickerModal';
 import { NowPlayingSlotCard } from './NowPlayingSlotCard';
 import { SlotEditorModal } from './SlotEditorModal';
@@ -29,6 +32,7 @@ export function NowPlayingGrid() {
   const games = useGameLookup(rows.map((r) => r.game_id));
   const updateSlot = useUpdateNowPlayingSlot();
   const removeSlot = useRemoveNowPlayingSlot();
+  const dropGame = useDropGame();
 
   const backlog = useBacklog(useMemberId());
   const { modal, selectedSlot, openModal, closeModal, startReview } = useStudioStore();
@@ -48,7 +52,9 @@ export function NowPlayingGrid() {
   const unavailableFor = (slot: NowPlayingSlot) =>
     new Map(rows.filter((r) => r.slot_index !== slot).map((r) => [r.game_id, `In slot ${r.slot_index}`] as const));
 
-  const modalSlot = modal.kind === 'assign' || modal.kind === 'editSlot' || modal.kind === 'remove' ? modal.slot : null;
+  const modalSlot =
+    modal.kind === 'assign' || modal.kind === 'editSlot' || modal.kind === 'remove' || modal.kind === 'drop' ? modal.slot : null;
+  const modalGameId = modalSlot ? rowBySlot.get(modalSlot)?.game_id : undefined;
   const filledCount = rows.length;
   const mutationError = updateSlot.error?.message ?? removeSlot.error?.message ?? null;
 
@@ -90,6 +96,10 @@ export function NowPlayingGrid() {
                     onAssign={() => openModal({ kind: 'assign', slot })}
                     onEdit={() => openModal({ kind: 'editSlot', slot })}
                     onRemove={() => openModal({ kind: 'remove', slot })}
+                    onDrop={() => {
+                      dropGame.reset();
+                      openModal({ kind: 'drop', slot });
+                    }}
                     onReview={() =>
                       row &&
                       startReview({
@@ -135,6 +145,28 @@ export function NowPlayingGrid() {
         onSave={(details) => {
           if (modalSlot === null) return;
           updateSlot.mutate({ slot: modalSlot, details }, { onSuccess: closeModal });
+        }}
+      />
+
+      <DropGameModal
+        visible={modal.kind === 'drop'}
+        gameTitle={modalSlot ? titleFor(modalSlot) : ''}
+        inBacklog={modalGameId !== undefined && (backlog.data?.gameIds ?? []).includes(modalGameId)}
+        busy={dropGame.isPending}
+        error={modal.kind === 'drop' ? (dropGame.error?.message ?? null) : null}
+        onClose={closeModal}
+        onDrop={(choice) => {
+          if (modalSlot === null) return;
+          const title = titleFor(modalSlot);
+          dropGame.mutate(
+            { slot: modalSlot, ...choice },
+            {
+              onSuccess: () => {
+                closeModal();
+                showToast(`Dropped ${title}`, 'info');
+              },
+            },
+          );
         }}
       />
 

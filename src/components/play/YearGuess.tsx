@@ -84,7 +84,7 @@ export function YearGuess({ mode }: { mode: YearGuessMode }) {
           <View className="w-[150px] self-center md:self-start">
             <CoverTile game={record} gameId={currentId} loading={lookup.isFetching} />
           </View>
-          <View className="flex-1 gap-2">
+          <View className="gap-2 md:flex-1">
             {/* The year is the answer: only the title here. */}
             <Text className="text-retrogamingpc-lg font-bold text-retrogamingpc-text-bright">{name}</Text>
             {result ? (

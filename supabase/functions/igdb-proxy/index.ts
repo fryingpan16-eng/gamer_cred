@@ -15,6 +15,7 @@
  *
  *   POST … { "action": "popular", "entity_type": "games" }   (Rate Rush pool, weekly; migration 000055)
  *   POST … { "action": "popular", "entity_type": "games", "generation": "8" }   (themed rounds, weekly; 000056)
+ *   POST … { "action": "awards", "entity_type": "games" }   (Awards Night: match nominees to games; 000064)
  *
  * Response: ApiEnvelope<IgdbSearchResponse | IgdbLookupResponse | IgdbDetailResponse | IgdbCompanyDetailResponse>
  *
@@ -49,9 +50,12 @@ import {
   type IgdbGameResult,
   type IgdbLookupResponse,
   type IgdbSearchResponse,
+  type AwardsMatchResponse,
   type RateRushPoolResponse,
   type RateRushTheme,
 } from '../_shared/igdb-contract.ts';
+
+import { AWARD_SLUG_PAGE, awardSlugQuery, cleanSlugs, matchSlugs } from './awards.ts';
 
 import {
   collectionsFromChildren,
@@ -74,6 +78,7 @@ import * as curationModule from './curation.ts';
 import { rankCompanies, rankGames } from './ranking.ts';
 import { launchPlatforms, releasePlatformOrder, type RawReleaseDate } from './platform_order.ts';
 import { chunk, companyGameIds, IGDB_PAGE_MAX, tagCompanyGames } from './company_games.ts';
+import { industryFacts } from './industry.ts';
 import * as rankingModule from './ranking.ts';
 import * as remastersModule from './remasters.ts';
 import { mapTimeToBeat, TIME_TO_BEAT_FIELDS, type RawTimeToBeat } from './time_to_beat.ts';
@@ -98,6 +103,7 @@ import {
   POOL_PAGE,
   POOL_POPULARITY_NAME,
   POOL_TTL_MS,
+  poolIsCurrent,
   poolOriginalOf,
   rankPool,
   THEME_POOL_CANDIDATES,
@@ -175,7 +181,8 @@ type ParsedLookup = { action: 'lookup'; ids: number[] };
 type ParsedDetail = { action: 'detail'; id: number };
 type ParsedCompany = { action: 'company'; id: number };
 type ParsedPopular = { action: 'popular'; theme: RateRushTheme | null };
-type ParsedRequest = ParsedSearch | ParsedLookup | ParsedDetail | ParsedCompany | ParsedPopular;
+type ParsedAwards = { action: 'awards' };
+type ParsedRequest = ParsedSearch | ParsedLookup | ParsedDetail | ParsedCompany | ParsedPopular | ParsedAwards;
 
 function isEntityType(value: unknown): value is IgdbEntityType {
   return typeof value === 'string' && (IGDB_ENTITY_TYPES as readonly string[]).includes(value);
@@ -208,7 +215,11 @@ async function parseRequest(req: Request): Promise<ParsedRequest> {
     }
     return { action: 'popular', theme: isPoolTheme(raw.generation) ? raw.generation : null };
   }
-  if (action !== 'search') throw new HttpError(400, "action must be 'search', 'lookup', 'detail', 'company' or 'popular'");
+  if (action === 'awards') {
+    if (raw.entity_type !== 'games') throw new HttpError(400, "awards supports entity_type 'games' only");
+    return { action: 'awards' };
+  }
+  if (action !== 'search') throw new HttpError(400, "action must be 'search', 'lookup', 'detail', 'company', 'popular' or 'awards'");
 
   if (!isEntityType(raw.entity_type)) {
     throw new HttpError(400, `entity_type must be one of: ${IGDB_ENTITY_TYPES.join(', ')}`);
@@ -370,7 +381,11 @@ type RawGame = {
   /** Only date + platform id here; the detail query adds the platform names. */
   release_dates?: { date?: number; human?: string; platform?: { id?: number; abbreviation?: string; name?: string } }[];
   genres?: { name?: string }[];
-  involved_companies?: { developer?: boolean; publisher?: boolean; company?: { id: number; name?: string } }[];
+  /** IGDB series (quiz games, 000062). */
+  collections?: { name?: string }[];
+  /** Industry quizzes (000066). */
+  game_engines?: { name?: string }[];
+  involved_companies?: { developer?: boolean; publisher?: boolean; company?: { id: number; name?: string; country?: number } }[];
   external_games?: { external_game_source?: number }[];
   remasters?: (RawRemaster | number)[];
   /** Other versions (Director's Cut…) folded into this game (remasters.ts). */
@@ -399,7 +414,9 @@ function compact(values: (string | undefined)[]): string[] {
 // CURATION_FIELDS already includes total_rating_count, external games and involved companies.
 const GAME_FIELDS = [
   `fields name,slug,cover.image_id,total_rating,${CURATION_FIELDS},`,
-  `platforms.id,platforms.abbreviation,platforms.name,release_dates.date,release_dates.platform.id,genres.name,${REMASTER_RESULT_FIELDS},${VERSION_RESULT_FIELDS};`,
+  `platforms.id,platforms.abbreviation,platforms.name,release_dates.date,release_dates.platform.id,genres.name,collections.name,${REMASTER_RESULT_FIELDS},${VERSION_RESULT_FIELDS},`,
+  // Industry quizzes (000066); remasters' and other versions' engines count for the whole game.
+  'game_engines.name,remasters.game_engines.name,expanded_games.game_engines.name,involved_companies.company.country;',
 ].join(' ');
 
 async function searchGames(query: string, limit: number): Promise<IgdbGameResult[]> {
@@ -441,9 +458,8 @@ type RawGameDetail = Omit<RawGame, 'involved_companies' | 'parent_game'> & {
   themes?: { name?: string }[];
   game_modes?: { name?: string }[];
   player_perspectives?: { name?: string }[];
-  game_engines?: { name?: string }[];
   franchises?: { name?: string }[];
-  involved_companies?: { developer?: boolean; publisher?: boolean; company?: { id: number; name?: string } }[];
+  involved_companies?: { developer?: boolean; publisher?: boolean; company?: { id: number; name?: string; country?: number } }[];
   aggregated_rating?: number;
   aggregated_rating_count?: number;
   rating?: number;
@@ -455,7 +471,7 @@ type RawGameDetail = Omit<RawGame, 'involved_companies' | 'parent_game'> & {
 const DETAIL_FIELDS = [
   GAME_FIELDS.replace(/;$/, ','),
   'summary,storyline,screenshots.image_id,artworks.image_id,themes.name,game_modes.name,',
-  'player_perspectives.name,game_engines.name,franchises.name,',
+  'player_perspectives.name,franchises.name,',
   'release_dates.date,release_dates.human,release_dates.platform.abbreviation,release_dates.platform.name,',
   'parent_game.release_dates.date,parent_game.release_dates.platform,parent_game.platforms,',
   `aggregated_rating,aggregated_rating_count,rating,rating_count,${REMASTER_DETAIL_FIELDS},${VERSION_DETAIL_FIELDS};`,
@@ -586,6 +602,8 @@ function mapGames(raw: CuratedGame<RawGame>[]): IgdbGameResult[] {
       launchPlatformIds: launchPlatforms(g.release_dates, g.platforms),
       genres: compact((g.genres ?? []).map((x) => x.name)),
       developers: compact((g.involved_companies ?? []).filter((ic) => ic.developer).map((ic) => ic.company?.name)),
+      collections: compact((g.collections ?? []).map((x) => x.name)),
+      ...industryFacts(g),
       ...summarizeRemasters(g.remasters),
       versionNames: versionNames(g.expanded_games, g.name),
     }));
@@ -901,6 +919,9 @@ async function cacheGameRecords(
       genres: game.genres,
       developers: game.developers,
       entry_type: game.entryType,
+      // Quiz games (000062): the cover Zoom Out shows, the series Odd One Out and Series Order use.
+      cover_image_id: game.coverImageId,
+      collections: game.collections ?? [],
       // Generation badge inputs (000051).
       release_platform_ids: game.releasePlatformIds ?? [],
       launch_platform_ids: game.launchPlatformIds ?? [],
@@ -910,6 +931,23 @@ async function cacheGameRecords(
     { onConflict: 'igdb_id' },
   );
   if (gamesError) console.error('[igdb-proxy] games table write failed', gamesError.message);
+
+  // Industry quizzes (000066): only records fetched with these fields (an older cached record never blanks them).
+  const withFacts = games.filter((g) => g.engineNames !== undefined && g.publisherNames !== undefined);
+  if (withFacts.length > 0) {
+    const { error: factsError } = await db.from('games').upsert(
+      withFacts.map((g) => ({ igdb_id: g.id, name: g.name, engines: g.engineNames, publishers: g.publisherNames })),
+      { onConflict: 'igdb_id' },
+    );
+    if (factsError) console.error('[igdb-proxy] engines / publishers write failed', factsError.message);
+  }
+  const countries = [...new Map(games.flatMap((g) => g.studioCountries ?? []).map((s) => [s.name, s])).values()];
+  if (countries.length > 0) {
+    const { error: countryError } = await db
+      .from('studio_countries')
+      .upsert(countries.map((s) => ({ name: s.name, country: s.country, updated_at: fetchedAt })), { onConflict: 'name' });
+    if (countryError) console.error('[igdb-proxy] studio countries write failed', countryError.message);
+  }
 }
 
 /**
@@ -1100,6 +1138,56 @@ async function handleDetail(id: number, caller: Caller, movedFrom?: number): Pro
     if (error instanceof HttpError && error.status === 404) await writeMissing(db, [cacheKey]);
     throw error;
   }
+}
+
+// -----------------------------------------------------------------------------
+// Awards Night (migration 000064): nominees' IGDB slugs → catalogue games
+// -----------------------------------------------------------------------------
+
+/** One match at a time per isolate. */
+let awardsMatch: Promise<number> | null = null;
+
+/** Look up every slug not matched yet, fold versions, save the games and each slug's game. */
+async function matchAwardGames(db: ReturnType<typeof cacheClient>): Promise<number> {
+  const { data, error } = await db.from('award_games').select('slug').is('checked_at', null).limit(5000);
+  if (error) throw new HttpError(500, `Could not read the award games: ${error.message}`);
+  const slugs = cleanSlugs((data ?? []).map((r) => r.slug));
+  if (slugs.length === 0) return 0;
+  const raw = (
+    await Promise.all(chunk(slugs, AWARD_SLUG_PAGE).map((page) => igdbRequest<RawPoolGame[]>('games', awardSlugQuery(POOL_FIELDS, page))))
+  ).flat();
+  const { originals, keptById } = await foldAndCurate(raw);
+  const checkedAt = new Date().toISOString();
+  await cacheGameRecords(db, mapGames([...keptById.values()]), checkedAt);
+  const matches = matchSlugs(slugs, raw, originals, new Set(keptById.keys()));
+  for (const rows of chunk(matches, 500)) {
+    const { error: saveError } = await db.from('award_games').upsert(
+      rows.map((m) => ({ slug: m.slug, igdb_id: m.igdbId, checked_at: checkedAt })),
+      { onConflict: 'slug' },
+    );
+    if (saveError) throw new HttpError(500, `Could not save the award games: ${saveError.message}`);
+  }
+  const matched = matches.filter((m) => m.igdbId !== null).length;
+  console.info(`[igdb-proxy] Awards Night: ${matched} of ${matches.length} nominees matched`);
+  return matched;
+}
+
+/** Awards Night asks on open: matches what's new (after each data migration), else answers at once. */
+async function handleAwards(caller: Caller): Promise<Response> {
+  if (caller.guest) throw new HttpError(403, 'Sign up to play Awards Night.');
+  const db = cacheClient();
+  const { count, error } = await db.from('award_games').select('slug', { count: 'exact', head: true }).is('checked_at', null);
+  if (error) throw new HttpError(500, `Could not read the award games: ${error.message}`);
+  if ((count ?? 0) === 0) {
+    const body: AwardsMatchResponse = { pending: 0, matched: null };
+    return respond(200, { success: true, data: body }, { 'X-Cache': 'HIT' });
+  }
+  await caller.chargeUpstream();
+  awardsMatch ??= matchAwardGames(db).finally(() => {
+    awardsMatch = null;
+  });
+  const body: AwardsMatchResponse = { pending: 0, matched: await awardsMatch };
+  return respond(200, { success: true, data: body }, { 'X-Cache': 'MISS' });
 }
 
 /** Studio page: cached 7 days as one record; stale copy served if IGDB is down. */
@@ -1305,7 +1393,8 @@ async function handlePopular(caller: Caller, theme: RateRushTheme | null): Promi
   const rebuild = () => (theme ? rebuildThemeOnce(db, theme) : rebuildPoolOnce(db));
   const building = theme ? themeBuilds.has(theme) : poolBuild !== null;
 
-  if (size >= minSize && ageMs < POOL_TTL_MS) {
+  // The main pool also rebuilds once when it predates the quiz data (covers, series).
+  if (size >= minSize && (theme ? ageMs < POOL_TTL_MS : poolIsCurrent(refreshedAt, Date.now()))) {
     const body: RateRushPoolResponse = { size, refreshedAt, refreshing: building };
     return respond(200, { success: true, data: body }, { 'X-Cache': 'HIT' });
   }
@@ -1396,6 +1485,7 @@ async function handle(req: Request): Promise<Response> {
   if (parsed.action === 'detail') return handleDetail(parsed.id, caller);
   if (parsed.action === 'company') return handleCompany(parsed.id, caller);
   if (parsed.action === 'popular') return handlePopular(caller, parsed.theme);
+  if (parsed.action === 'awards') return handleAwards(caller);
   const { entityType, query, limit } = parsed;
 
   const db = cacheClient();

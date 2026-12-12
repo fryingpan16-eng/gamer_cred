@@ -7,6 +7,7 @@ import { LikedGamesShowcase } from '@/components/profile/LikedGamesShowcase';
 import { BacklogShowcase } from '@/components/backlog/BacklogShowcase';
 import { LibraryShowcase } from '@/components/library/LibraryShowcase';
 import { FriendButton } from '@/components/profile/FriendButton';
+import { DroppedShowcase } from '@/components/profile/DroppedShowcase';
 import { NowPlayingShowcase } from '@/components/profile/NowPlayingShowcase';
 import { ProfileHeader } from '@/components/profile/ProfileHeader';
 import { ProfileLists } from '@/components/profile/ProfileLists';
@@ -105,6 +106,7 @@ export default function UserProfileScreen() {
       <View className="gap-3 md:flex-row md:items-start">
         <View className="gap-3 md:flex-[3]">
           <NowPlayingShowcase userId={player.id} isOwner={false} visibility={player.now_playing_visibility} />
+          <DroppedShowcase userId={player.id} isOwner={false} />
           <FavoritesShowcase userId={player.id} editable={false} />
           <LikedGamesShowcase userId={player.id} isOwner={false} />
           <LibraryShowcase profile={player} isOwner={false} />

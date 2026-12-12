@@ -40,6 +40,8 @@ export type RawRemaster = {
   first_release_date?: number;
   version_parent?: number | null;
   platforms?: { id?: number; abbreviation?: string; name?: string }[];
+  /** Engine Room counts the whole game's engines (industry.ts). */
+  game_engines?: { name?: string }[];
 };
 
 const yearOf = (seconds: number | undefined) => (typeof seconds === 'number' ? new Date(seconds * 1000).getUTCFullYear() : null);

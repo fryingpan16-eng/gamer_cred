@@ -4,16 +4,18 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { IgdbAttribution } from '@/components/search/IgdbAttribution';
 import { RetroGamingPCAlert, RetroGamingPCBadge, RetroGamingPCButton, RetroGamingPCPanel, RetroGamingPCSpinner } from '@/components/ui';
-import { useMemberId } from '@/hooks/useAuth';
+import { useAuthStore, useMemberId } from '@/hooks/useAuth';
 import { useOpenRateRushRounds, useRateRushPool, useRateRushStatus } from '@/hooks/useRateRush';
 import { useThemeColors } from '@/hooks/useTheme';
 import type { RateRushStatus } from '@/services/rateRush';
 import type { RateRushGameId } from '@/types/database.types';
+import { INDUSTRY_QUIZZES } from '@/utils/quiz';
 import { nextDailyIn, RATE_RUSH_GAMES, rateRushGame } from '@/utils/rateRush';
 
 import { ChallengesPanel } from './ChallengesPanel';
 import { CommunityGamesPanel } from './CommunityGamesPanel';
 import { MoreGames } from './MoreGames';
+import { QuizzesPanel } from './quiz/Quiz';
 import { PracticeSwitch } from './PracticeMode';
 import { BadgesPanel } from './RateRushBadges';
 import { TasteTwinsPanel } from './TasteTwinsPanel';
@@ -36,15 +38,28 @@ export function RateRushHub() {
   const open = useOpenRateRushRounds();
   const memberId = useMemberId();
   const quick = (open.data ?? []).filter((r) => r.kind === 'quick');
+  // The big Play button: the game you left a round open in, else the one matching your rating scale.
+  const scale = useAuthStore((s) => s.profile?.primary_rating_scale);
+  const resume = quick[0];
+  const mainGame: RateRushGameId = resume?.game ?? (RATE_RUSH_GAMES.some((g) => g.id === scale) ? (scale as RateRushGameId) : 'stars');
 
   return (
     <ScrollView className="flex-1 bg-retrogamingpc-dark" contentContainerClassName="w-full gap-3 self-center p-3 md:max-w-[860px]">
       <RetroGamingPCPanel title="Rate Rush">
         <View className="gap-1">
           <Text className="text-retrogamingpc-sm text-retrogamingpc-text">
-            Rate popular games fast, 10 at a time. Your ratings are normal ratings: they show on your profile and in your stats, and count toward
-            each game&apos;s score. See how you compare with the crowd and your friends after each one.
+            Rate popular games fast, 10 at a time, then see how you compare with the crowd and your friends.
           </Text>
+          <View className="my-1 flex-row flex-wrap items-center gap-2">
+            <RetroGamingPCButton
+              testID="rate-rush-play"
+              variant="create"
+              label={resume ? `▶ Resume ${rateRushGame(mainGame).name} · ${resume.answered}/${resume.game_ids.length}` : `▶ Play ${rateRushGame(mainGame).name}`}
+              disabled={!ready}
+              onPress={() => router.push({ pathname: '/play/[game]', params: { game: mainGame } })}
+            />
+            <Text className="text-retrogamingpc-xs text-retrogamingpc-text-muted">or pick a game below</Text>
+          </View>
           <PracticeSwitch />
           {pool.isPending ? (
             <RetroGamingPCSpinner label="Loading IGDB's most played games…" />
@@ -94,6 +109,8 @@ export function RateRushHub() {
       </View>
 
       <MoreGames />
+      <QuizzesPanel title="Industry" quizzes={INDUSTRY_QUIZZES} />
+      <QuizzesPanel />
       <ChallengesPanel />
       <CommunityGamesPanel />
       <ThemedRounds open={open.data ?? []} />

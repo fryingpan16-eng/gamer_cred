@@ -8,7 +8,7 @@ export const APP_TABS = [
   { name: 'index', href: '/', title: 'Home', icon: 'home-outline' },
   { name: 'search', href: '/search', title: 'Search', icon: 'magnify' },
   { name: 'play', href: '/play', title: 'Play', icon: 'cards-playing-outline' },
-  { name: 'post', href: '/post', title: 'Now Playing', icon: 'gamepad-variant-outline' },
+  { name: 'post', href: '/post', title: 'Quest Log', icon: 'gamepad-variant-outline' },
   { name: 'profile', href: '/profile', title: 'Profile', icon: 'account-outline' },
 ] as const satisfies readonly { name: string; href: string; title: string; icon: IconName }[];
 

@@ -1,7 +1,15 @@
 import { assertEquals } from '@std/assert';
 
 import { GAME_TYPE } from './curation.ts';
-import { isPoolTheme, pickPopularityType, poolOriginalOf, rankPool, themePoolQuery } from './popular_pool.ts';
+import { isPoolTheme, pickPopularityType, POOL_DATA_SINCE_MS, POOL_TTL_MS, poolIsCurrent, poolOriginalOf, rankPool, themePoolQuery } from './popular_pool.ts';
+
+Deno.test('poolIsCurrent: a week, and nothing built before the quiz data', () => {
+  const now = POOL_DATA_SINCE_MS + 2 * 24 * 60 * 60 * 1000;
+  assertEquals(poolIsCurrent(new Date(POOL_DATA_SINCE_MS + 1000).toISOString(), now), true);
+  assertEquals(poolIsCurrent(new Date(POOL_DATA_SINCE_MS - 1000).toISOString(), now), false); // before the quiz data: rebuild
+  assertEquals(poolIsCurrent(new Date(now - POOL_TTL_MS - 1).toISOString(), now + 0), false); // a week old
+  assertEquals(poolIsCurrent(null, now), false);
+});
 
 Deno.test('poolOriginalOf: editions, remasters and other versions count toward their original', () => {
   assertEquals(poolOriginalOf({ id: 2, version_parent: 1 }), 1); // GOTY edition

@@ -130,6 +130,12 @@ export const queryKeys = {
   },
 
   /** Stats page aggregates — always the signed-in user's own (keyed per viewer). */
+  /** Dropped games (migration 000068). */
+  drops: {
+    all: () => [...queryKeys.all, 'drops'] as const,
+    byUser: (userId: string) => [...queryKeys.drops.all(), userId] as const,
+  },
+
   /** Want-to-play backlog (migration 000035). */
   backlog: {
     all: () => [...queryKeys.all, 'backlog'] as const,
@@ -183,6 +189,22 @@ export const queryKeys = {
     friendGuesses: (userId: string, roundId: string) => [...queryKeys.rateRush.byUser(userId), 'friendGuesses', roundId] as const,
     yearRound: (userId: string, mode: string) => [...queryKeys.rateRush.byUser(userId), 'yearRound', mode] as const,
     yearGuesses: (userId: string, roundId: string) => [...queryKeys.rateRush.byUser(userId), 'yearGuesses', roundId] as const,
+  },
+
+  /** Awards Night (000064): the proxy's nominee match, the ceremonies list, your round and its answers. */
+  awards: {
+    all: () => [...queryKeys.all, 'awards'] as const,
+    match: () => [...queryKeys.awards.all(), 'match'] as const,
+    ceremonies: (userId: string) => [...queryKeys.awards.all(), 'ceremonies', userId] as const,
+    round: (userId: string, ceremony: string) => [...queryKeys.awards.all(), 'round', userId, ceremony] as const,
+    answers: (userId: string, roundId: string) => [...queryKeys.awards.all(), 'answers', userId, roundId] as const,
+  },
+  /** The quiz games (000062): rounds and answers are the player's own; status feeds the Play tab. */
+  quiz: {
+    all: () => [...queryKeys.all, 'quiz'] as const,
+    status: (userId: string) => [...queryKeys.quiz.all(), 'status', userId] as const,
+    round: (userId: string, kind: string) => [...queryKeys.quiz.all(), 'round', userId, kind] as const,
+    answers: (userId: string, roundId: string) => [...queryKeys.quiz.all(), 'answers', userId, roundId] as const,
   },
 
   /** Every score a player gave a game (000060); read per their rating_history_visibility. */

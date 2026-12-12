@@ -37,7 +37,7 @@ export type Database = {
           library_visibility: 'public' | 'private';
           /** Who can see this player's rating history (000060). */
           rating_history_visibility: RatingHistoryVisibility;
-          /** The pinned Rate Rush card on Home was hidden with ✕ (migration 000055; Settings brings it back). */
+          /** Unused since the Home card was removed (Rate Rush has its own Play tab); kept in the schema (000055). */
           rate_rush_card_hidden: boolean;
           /** Rate Rush practice mode (000059): scores aren't saved as ratings. */
           rate_rush_practice: boolean;
@@ -317,6 +317,16 @@ export type Database = {
        * (user, game), separate from reviews. RLS: public read, owner write. Kept
        * equal to the score / platform on the user's review by sync triggers.
        */
+      /**
+       * Games a player dropped (migration 000068): one row per game, written by drop_game; visible like
+       * Now Playing (profiles.now_playing_visibility). Going back into Now Playing removes the row.
+       */
+      game_drops: {
+        Row: { user_id: string; game_id: number; reason: DropReason | null; progress: DropProgress | null; dropped_at: Timestamp };
+        Insert: { user_id: string; game_id: number; reason?: DropReason | null; progress?: DropProgress | null; dropped_at?: Timestamp };
+        Update: { reason?: DropReason | null; progress?: DropProgress | null };
+        Relationships: [];
+      };
       /** Games a player wants to play next (migration 000035). */
       game_backlog: {
         Row: { user_id: string; game_id: number; created_at: Timestamp };
@@ -565,6 +575,70 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      /** Quiz games (migration 000062): written only by quiz_start / quiz_hint / quiz_answer. `questions` never holds the answers. */
+      quiz_rounds: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: QuizKind;
+          questions: Json;
+          score: number;
+          created_at: Timestamp;
+          finished_at: Timestamp | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      /** One answered (or, in Zoom Out, zoomed) question. `reveal` is the answer, filled in once you've answered. */
+      quiz_answers: {
+        Row: {
+          round_id: string;
+          user_id: string;
+          q: number;
+          hints: number;
+          answer: Json | null;
+          reveal: Json | null;
+          correct: boolean | null;
+          points: number | null;
+          answered_at: Timestamp | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      /** Awards Night (migration 000064): written only by awards_start / awards_answer. `questions` never holds the answers. Ceremony null = the All-time mix. */
+      awards_rounds: {
+        Row: {
+          id: string;
+          user_id: string;
+          show: AwardShow | null;
+          year: number | null;
+          questions: Json;
+          score: number;
+          created_at: Timestamp;
+          finished_at: Timestamp | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      /** One answered question: `answer` is a game id (or a year), `reveal` the answer. */
+      awards_answers: {
+        Row: {
+          round_id: string;
+          user_id: string;
+          q: number;
+          answer: number;
+          reveal: Json;
+          correct: boolean;
+          points: number;
+          answered_at: Timestamp;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       /** guess / actual: a year ('1998') or a generation ('3'–'9', 'pc'). */
       rate_rush_year_guesses: {
         Row: { round_id: string; user_id: string; game_id: number; guess: string; actual: string | null; points: number; guessed_at: Timestamp };
@@ -806,6 +880,12 @@ export type Database = {
           remake_of: number | null;
           remake_of_platform_ids: number[];
           remaster_platform_ids: number[];
+          /** Quiz games (migration 000062): IGDB cover image id and series ("collections"). */
+          cover_image_id: string | null;
+          collections: string[];
+          /** Industry quizzes (migration 000066): IGDB engines and publishers. */
+          engines: string[];
+          publishers: string[];
           updated_at: Timestamp;
         };
         Insert: {
@@ -1161,6 +1241,55 @@ export type Database = {
         Args: { p_round_id: string; p_game_id: number; p_guess: string };
         Returns: Database['public']['Tables']['rate_rush_year_guesses']['Row'];
       };
+      quiz_start: {
+        Args: { p_kind: QuizKind };
+        Returns: Database['public']['Tables']['quiz_rounds']['Row'] | null;
+      };
+      drop_game: {
+        Args: { p_slot: number; p_reason?: DropReason | null; p_progress?: DropProgress | null; p_leave_backlog?: boolean };
+        Returns: number;
+      };
+      quiz_hint: {
+        Args: { p_round_id: string; p_q: number };
+        Returns: Database['public']['Tables']['quiz_answers']['Row'];
+      };
+      quiz_answer: {
+        Args: { p_round_id: string; p_q: number; p_answer: Json };
+        Returns: Database['public']['Tables']['quiz_answers']['Row'];
+      };
+      quiz_status: {
+        Args: Record<string, never>;
+        Returns: {
+          kind: QuizKind;
+          best: number;
+          last_score: number | null;
+          played: number;
+          open_answered: number;
+          open_total: number | null;
+        }[];
+      };
+      awards_start: {
+        Args: { p_show: AwardShow | null; p_year: number | null };
+        Returns: Database['public']['Tables']['awards_rounds']['Row'] | null;
+      };
+      awards_answer: {
+        Args: { p_round_id: string; p_q: number; p_answer: number };
+        Returns: Database['public']['Tables']['awards_answers']['Row'];
+      };
+      /** Ceremonies you can play, and the mix (show and year null). */
+      awards_ceremonies: {
+        Args: Record<string, never>;
+        Returns: {
+          show: AwardShow | null;
+          year: number | null;
+          categories: number | null;
+          has_winners: boolean | null;
+          best: number;
+          played: number;
+          open_answered: number;
+          open_total: number | null;
+        }[];
+      };
       rate_rush_more_status: {
         Args: Record<string, never>;
         Returns: {
@@ -1353,6 +1482,25 @@ export type RateRushRoundKind = 'quick' | 'daily' | 'theme' | 'challenge' | 'lis
 export type RatingHistoryVisibility = 'private' | 'friends' | 'public';
 /** Year Guess: the release year, or the console generation (000061). */
 export type YearGuessMode = 'year' | 'generation';
+/** The quiz games (migration 000062). */
+export type QuizKind =
+  | 'zoom'
+  | 'studio'
+  | 'platform'
+  | 'odd'
+  | 'timeline'
+  | 'series'
+  // Industry quizzes (migration 000066).
+  | 'owner'
+  | 'engine'
+  | 'country'
+  | 'first'
+  | 'devpub'
+  | 'sales'
+  | 'credits'
+  | 'industry';
+/** Awards Night (000064): The Game Awards / the Spike Video Game Awards. */
+export type AwardShow = 'tga' | 'spike';
 /** Cosmetic profile badges (migration 000058). */
 export type RateRushBadgeId = 'century' | 'generation_sweep' | 'completionist' | 'harsh_critic' | 'softie';
 /** Themed rounds: console generations 3–9, or PC. */
@@ -1445,6 +1593,10 @@ export type GameRating = Tables<'game_ratings'>;
 export type GameList = Tables<'lists'>;
 export type ListItem = Tables<'list_items'>;
 export type NowPlaying = Tables<'now_playing'>;
+/** Dropped games (migration 000068). */
+export type DropReason = 'lost_interest' | 'too_hard' | 'buggy' | 'no_time' | 'not_for_me';
+export type DropProgress = 'just_started' | 'partway' | 'nearly_done';
+export type GameDrop = Tables<'game_drops'>;
 export type UserFavorite = Tables<'user_favorites'>;
 export type UserPlatform = Tables<'user_platforms'>;
 export type IgdbCacheEntry = Tables<'igdb_cache'>;

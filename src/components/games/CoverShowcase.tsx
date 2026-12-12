@@ -22,11 +22,13 @@ type CoverShowcaseProps = {
   tagFor?: (gameId: number) => string | null;
   /** Owner tools: a ✕ on each cover. */
   onRemove?: (gameId: number, name: string) => void;
+  /** A button under a cover (e.g. Dropped's "Pick up"). */
+  actionFor?: (gameId: number, name: string) => ReactNode;
   footer?: ReactNode;
 };
 
-/** A panel of game covers (Liked Games, Backlog): tap a cover for the game page. */
-export function CoverShowcase({ title, gameIds, isPending, error, empty, headerRight, tagFor, onRemove, footer }: CoverShowcaseProps) {
+/** A panel of game covers (Liked Games, Backlog, Dropped): tap a cover for the game page. */
+export function CoverShowcase({ title, gameIds, isPending, error, empty, headerRight, tagFor, onRemove, actionFor, footer }: CoverShowcaseProps) {
   const ids = (gameIds ?? []).slice(0, SHOWCASE_PREVIEW);
   const games = useGameLookup(ids);
   return (
@@ -55,6 +57,7 @@ export function CoverShowcase({ title, gameIds, isPending, error, empty, headerR
                   </Pressable>
                   {onRemove ? <CoverRemoveButton name={name} onPress={() => onRemove(id, name)} /> : null}
                   {tag ? <Text className="text-center text-retrogamingpc-xs text-retrogamingpc-text-bright">{tag}</Text> : null}
+                  {actionFor?.(id, name) ?? null}
                 </View>
               );
             })}

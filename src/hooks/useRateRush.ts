@@ -33,7 +33,6 @@ import {
   resetRateRushSkips,
   sendListToFriends,
   sendRateRushChallenge,
-  setRateRushCardHidden,
   setRateRushPractice,
   setTasteTwinsVisible,
   shareRateRushRound,
@@ -241,10 +240,10 @@ export function useResetRateRushSkips() {
   });
 }
 
-type ProfileFlag = 'rate_rush_card_hidden' | 'taste_twins_visible' | 'rate_rush_practice';
+type ProfileFlag = 'taste_twins_visible' | 'rate_rush_practice';
 
 /** A profile switch, optimistic on the auth snapshot. */
-function useProfileFlag(flag: ProfileFlag, save: (userId: string, value: boolean) => ReturnType<typeof setRateRushCardHidden>) {
+function useProfileFlag(flag: ProfileFlag, save: (userId: string, value: boolean) => ReturnType<typeof setRateRushPractice>) {
   const queryClient = useQueryClient();
   const memberId = useMemberId();
   return useMutation({
@@ -266,11 +265,6 @@ function useProfileFlag(flag: ProfileFlag, save: (userId: string, value: boolean
       queryClient.setQueryData(queryKeys.profiles.detail(profile.id), profile);
     },
   });
-}
-
-/** Hide or show the pinned Home card. */
-export function useSetRateRushCardHidden() {
-  return useProfileFlag('rate_rush_card_hidden', setRateRushCardHidden);
 }
 
 /** Practice mode (000059): true = Rate Rush scores stay in Rate Rush, off your profile. */
@@ -297,7 +291,8 @@ export function useRateRushStatus(enabled = true) {
     queryKey: queryKeys.rateRush.status(memberId ?? 'none'),
     queryFn: fetchRateRushStatus,
     enabled: memberId !== null && enabled,
-    staleTime: 60_000,
+    // No Daily yet (the pool was still being built): ask again on the next visit.
+    staleTime: (q) => (q.state.data?.dailySize === 0 ? 0 : 60_000),
   });
 }
 

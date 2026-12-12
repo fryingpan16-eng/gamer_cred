@@ -14,7 +14,7 @@ type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /**
  * The Play tab's other games (migration 000061): Re-rate, Higher or Lower,
- * Guess the Friend and Year Guess.
+ * Guess the Friend and Year Guess; and Awards Night (000064).
  */
 export function MoreGames() {
   const status = useMoreStatus();
@@ -57,6 +57,15 @@ export function MoreGames() {
         {YEAR_GUESS_MODES.map((m) => (
           <RetroGamingPCButton key={m.id} variant="create" label={`${m.name} ›`} onPress={() => router.push({ pathname: '/play/year', params: { mode: m.id } })} />
         ))}
+      </Tile>
+      <Tile
+        name="Awards Night"
+        icon="trophy-outline"
+        blurb="The Game Awards and the Spike Video Game Awards: spot the nominees, pick the winners, find the snubs."
+        note={null}
+      >
+        <RetroGamingPCButton testID="awards-night" variant="create" label="Pick a ceremony ›" onPress={() => router.push('/play/awards')} />
+        <RetroGamingPCButton variant="create" label="All-time mix ›" onPress={() => router.push({ pathname: '/play/awards', params: { ceremony: 'mix' } })} />
       </Tile>
     </View>
   );

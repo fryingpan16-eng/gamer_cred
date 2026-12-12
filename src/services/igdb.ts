@@ -12,6 +12,7 @@ import {
   type IgdbLookupResponse,
   type IgdbSearchRequest,
   type IgdbSearchResponse,
+  type AwardsMatchRequest,
   type RateRushPoolRequest,
 } from '@/types/igdb';
 
@@ -48,7 +49,7 @@ async function readEnvelopeError(response: unknown): Promise<string | null> {
  */
 /** Low-level proxy call with envelope unwrapping and retry-aware errors. */
 export async function invokeProxy<T>(
-  body: IgdbSearchRequest | IgdbLookupRequest | IgdbDetailRequest | IgdbCompanyDetailRequest | RateRushPoolRequest,
+  body: IgdbSearchRequest | IgdbLookupRequest | IgdbDetailRequest | IgdbCompanyDetailRequest | RateRushPoolRequest | AwardsMatchRequest,
   signal?: AbortSignal,
 ): Promise<T> {
   const { data, error } = await supabase.functions.invoke<ApiEnvelope<T>>('igdb-proxy', { body, signal });

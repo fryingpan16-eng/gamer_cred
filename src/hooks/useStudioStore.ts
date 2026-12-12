@@ -16,6 +16,8 @@ export type StudioModal =
   | { kind: 'editSlot'; slot: NowPlayingSlot }
   /** Confirm clearing a slot. */
   | { kind: 'remove'; slot: NowPlayingSlot }
+  /** Drop the slot's game (reason, how far, Backlog). */
+  | { kind: 'drop'; slot: NowPlayingSlot }
   /** Pick a game to review (Review Studio "Review a Game…"). */
   | { kind: 'pickReviewGame' };
 

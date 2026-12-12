@@ -86,7 +86,7 @@ export function NowPlayingShowcase({ userId, isOwner, visibility }: NowPlayingSh
                     <CoverTile game={game} gameId={row.game_id} loading={games.isFetching} />
                   </Pressable>
                 ) : isOwner ? (
-                  // Your own empty slot: straight to the Now Playing tab to fill it.
+                  // Your own empty slot: straight to the Quest Log tab to fill it.
                   <Pressable accessibilityRole="link" accessibilityLabel={`Empty slot ${slot}. Open Now Playing to add a game`} onPress={() => router.push('/post')}>
                     {({ pressed }) => (
                       <CoverTile game={undefined} gameId={null} emptyLabel="+ Add" className={pressed ? 'opacity-70' : undefined} />

@@ -17,6 +17,8 @@ export {
   type CompanyGameRole,
   type CompanyRef,
   type CreatorResult,
+  type AwardsMatchRequest,
+  type AwardsMatchResponse,
   type GameRemaster,
   type IgdbCompanyDetail,
   type IgdbCompanyDetailRequest,

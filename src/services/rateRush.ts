@@ -177,13 +177,6 @@ export async function resetRateRushSkips(userId: string): Promise<void> {
   if (error) fail(error, 'Could not reset your skipped games.');
 }
 
-/** The pinned Home card: ✕ hides it, Settings brings it back. */
-export async function setRateRushCardHidden(userId: string, hidden: boolean) {
-  const { data, error } = await supabase.from('profiles').update({ rate_rush_card_hidden: hidden }).eq('id', userId).select().single();
-  if (error) fail(error, 'Could not save that setting.');
-  return data;
-}
-
 /** Practice mode (000059): Rate Rush scores stay in Rate Rush, never saved as ratings. */
 export async function setRateRushPractice(userId: string, practice: boolean) {
   const { data, error } = await supabase.from('profiles').update({ rate_rush_practice: practice }).eq('id', userId).select().single();

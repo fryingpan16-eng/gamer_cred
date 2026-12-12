@@ -131,7 +131,7 @@ export function GuessTheFriend({ friendId }: { friendId: string }) {
           >
             <CoverTile game={record} gameId={currentId} loading={lookup.isFetching} />
           </Pressable>
-          <View className="flex-1 gap-2">
+          <View className="gap-2 md:flex-1">
             <View>
               <Text className="text-retrogamingpc-lg font-bold text-retrogamingpc-text-bright">{name}</Text>
               <Text className="text-retrogamingpc-sm text-retrogamingpc-text-muted">

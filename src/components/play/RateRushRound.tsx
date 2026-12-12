@@ -32,9 +32,9 @@ import { cn } from '@/utils/cn';
 import { RERATE_MIN_DAYS } from '@/utils/playGames';
 import { successHaptic, tapHaptic } from '@/utils/haptics';
 import { formatRatingInScale, toStoredRating, type StoredRating } from '@/utils/rating';
-import { pickPlayedOn, rateRushGame, roundKindLabel, SCORE_RUSH_START, themeLabel, type FriendScore, type RateRushSource } from '@/utils/rateRush';
+import { isHotTake, pickPlayedOn, rateRushGame, roundKindLabel, SCORE_RUSH_START, themeLabel, type FriendScore, type RateRushSource } from '@/utils/rateRush';
 
-import { CrowdReveal } from './CrowdReveal';
+import { CrowdReveal, scoreInGame } from './CrowdReveal';
 import { RerateReveal } from './Rerate';
 import { listResults } from './ListGamePanel';
 import { PracticeNote } from './PracticeMode';
@@ -85,6 +85,8 @@ export function RateRushRound({ game: routeGame, source }: { game: RateRushGameI
   const answer = useAnswerRateRush(roundKey);
   const undo = useUndoRateRush(roundKey);
   const [reveal, setReveal] = useState<Reveal | null>(null);
+  // The card you just answered: rating moves straight on, so its crowd comparison shows above the next card.
+  const [last, setLast] = useState<{ gameId: number; rating: StoredRating } | null>(null);
 
   if (needsPool && pool.isPending) {
     return (
@@ -171,7 +173,13 @@ export function RateRushRound({ game: routeGame, source }: { game: RateRushGameI
   const answered = new Map((items.data ?? []).map((i) => [i.game_id, i]));
   const currentId = reveal?.gameId ?? round.game_ids.find((id) => !answered.has(id)) ?? null;
   const busy = answer.isPending || undo.isPending;
-  const doUndo = () => undo.mutate(round.id, { onSuccess: () => setReveal(null) });
+  const doUndo = () =>
+    undo.mutate(round.id, {
+      onSuccess: () => {
+        setReveal(null);
+        setLast(null);
+      },
+    });
 
   if (currentId === null) {
     return (
@@ -183,6 +191,7 @@ export function RateRushRound({ game: routeGame, source }: { game: RateRushGameI
         friends={friends.data ?? []}
         onPlayAgain={() => {
           setReveal(null);
+          setLast(null);
           void roundQuery.refetch();
         }}
         onUndo={doUndo}
@@ -200,6 +209,20 @@ export function RateRushRound({ game: routeGame, source }: { game: RateRushGameI
   const rate = (rating: StoredRating, platformId: number | null) => {
     const previous = reveal;
     tapHaptic();
+    if (!isRerate) {
+      // Straight on to the next card once it's saved (a failed save keeps this card, with a toast).
+      const gameId = currentId;
+      answer.mutate(
+        { roundId: round.id, gameId, outcome: 'rated', rating, platformId },
+        {
+          onSuccess: (r) => {
+            setLast({ gameId, rating });
+            finished(r);
+          },
+        },
+      );
+      return;
+    }
     // Re-rate: remember the old score at the first answer (your rating changes with it).
     const before = isRerate ? (reveal?.gameId === currentId ? (reveal.before ?? null) : existing) : undefined;
     setReveal({ gameId: currentId, rating, platformId, before });
@@ -217,20 +240,15 @@ export function RateRushRound({ game: routeGame, source }: { game: RateRushGameI
   const keep = () => {
     if (!existing) return;
     tapHaptic();
-    setReveal({
-      gameId: currentId,
-      rating: existing,
-      platformId: null,
-      kept: true,
-    });
+    const gameId = currentId;
     answer.mutate(
+      { roundId: round.id, gameId, outcome: 'kept', rating: existing },
       {
-        roundId: round.id,
-        gameId: currentId,
-        outcome: 'kept',
-        rating: existing,
+        onSuccess: (r) => {
+          setLast({ gameId, rating: existing });
+          finished(r);
+        },
       },
-      { onSuccess: finished, onError: () => setReveal(null) },
     );
   };
   // Re-rate: changed your mind about changing your mind. Undo the new score, keep the old one.
@@ -247,12 +265,23 @@ export function RateRushRound({ game: routeGame, source }: { game: RateRushGameI
   };
   const pass = (outcome: 'skipped' | 'backlog') => {
     tapHaptic();
-    answer.mutate({ roundId: round.id, gameId: currentId, outcome }, { onSuccess: finished });
+    answer.mutate(
+      { roundId: round.id, gameId: currentId, outcome },
+      {
+        onSuccess: (r) => {
+          setLast(null);
+          finished(r);
+        },
+      },
+    );
   };
 
   return (
     <View className="gap-3">
       <Progress total={round.game_ids.length} done={answered.size} current={round.game_ids.indexOf(currentId)} />
+      {last && last.gameId !== currentId ? (
+        <LastAnswer name={lookup.data?.get(last.gameId)?.name ?? `Game #${last.gameId}`} rating={last.rating} game={game} crowd={crowd.data?.get(last.gameId)} />
+      ) : null}
       <RateRushCard
         // A fresh card (slider, platform pick) for every game.
         key={currentId}
@@ -283,6 +312,23 @@ export function RateRushRound({ game: routeGame, source }: { game: RateRushGameI
         onNext={() => setReveal(null)}
       />
       <IgdbAttribution />
+    </View>
+  );
+}
+
+/** The card you just rated, in one line above the next: your score, the crowd's, a hot take. */
+function LastAnswer({ name, rating, game, crowd }: { name: string; rating: StoredRating; game: RateRushGameId; crowd: RateRushCrowd | undefined }) {
+  const crowdValue = crowd?.crowd ?? null;
+  return (
+    <View testID="last-answer" className="retrogamingpc-bevel-inset bg-retrogamingpc-dark px-2 py-1.5" accessibilityLiveRegion="polite">
+      <Text className="text-retrogamingpc-sm text-retrogamingpc-text" numberOfLines={2}>
+        <Text className="font-bold text-retrogamingpc-text-bright">{name}</Text>
+        {' · You '}
+        <Text className="font-mono font-bold text-retrogamingpc-text-bright">{formatRatingInScale(rating, game)}</Text>
+        {' · Crowd '}
+        <Text className="font-mono font-bold text-retrogamingpc-text-bright">{crowdValue === null ? '—' : scoreInGame(crowdValue, game)}</Text>
+        {isHotTake(rating.numeric, crowdValue) ? ' · 🌶 Hot take' : ''}
+      </Text>
     </View>
   );
 }
@@ -399,7 +445,7 @@ function RateRushCard({
           >
             <CoverTile game={record} gameId={gameId} loading={loading} />
           </Pressable>
-          <View className="flex-1 gap-2">
+          <View className="gap-2 md:flex-1">
             <View>
               <Text className="text-retrogamingpc-lg font-bold text-retrogamingpc-text-bright">{name}</Text>
               <Text className="text-retrogamingpc-sm text-retrogamingpc-text-muted">

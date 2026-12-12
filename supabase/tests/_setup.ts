@@ -89,6 +89,7 @@ const BASE_SCHEMA = `
   create policy "reviews: owner delete" on public.reviews for delete to authenticated
     using ((select auth.uid()) = user_id);
   create table public.igdb_cache (cache_key text primary key, data jsonb not null, updated_at timestamptz not null default now());
+  create table public.game_overrides (igdb_id bigint primary key, action text not null check (action in ('include', 'exclude')), note text, created_at timestamptz not null default now()); -- 000013
   -- Profile-owned tables that 000021 adds block filtering to (columns trimmed).
   alter table public.profiles enable row level security;
   create policy "profiles: public read" on public.profiles for select using (true);
@@ -107,24 +108,30 @@ const BASE_SCHEMA = `
   create policy "friendships: requester sends" on public.friendships for insert to authenticated with check ((select auth.uid()) = user_id and status = 'pending');
 `;
 
+// Supabase's defaults: the API roles get every table and function in public
+// as it's CREATED, so a migration's later revoke sticks (and is tested).
 const GRANTS = `
   grant usage on schema public, auth, storage to authenticated;
   grant all on all tables in schema storage to authenticated;
   grant all on all tables in schema public to authenticated;
   grant execute on all functions in schema public, auth to authenticated;
+  alter default privileges in schema public grant all on tables to authenticated, anon;
+  alter default privileges in schema public grant execute on functions to authenticated, anon;
 `;
 
 const migration = (name: string) => Deno.readTextFile(new URL(`../migrations/${name}`, import.meta.url));
 
 /** Fresh database. `beforeMigrations` runs between the stub schema and 000014 (e.g. cache rows for the backfill). */
-export async function freshDb(opts: { beforeMigrations?: string; through?: 14 | 15 | 16 | 17 | 19 | 20 | 21 | 22 | 23 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 } = {}): Promise<PGlite> {
+export async function freshDb(opts: { beforeMigrations?: string; through?: 14 | 15 | 16 | 17 | 19 | 20 | 21 | 22 | 23 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 | 64 | 65 | 66 | 67 | 68 } = {}): Promise<PGlite> {
   const db = new PGlite({ extensions: { pg_trgm } });
   await db.exec(BASE_SCHEMA);
   await db.exec(`insert into auth.users (id) values ('${ME}'), ('${OTHER}'), ('${THIRD}');
     insert into public.profiles (id, username) values ('${ME}', 'myself'), ('${OTHER}', 'other'), ('${THIRD}', 'third');`);
   if (opts.beforeMigrations) await db.exec(opts.beforeMigrations);
+  await db.exec(GRANTS);
   await db.exec(await migration('000014_games_and_stats.sql'));
-  const through = opts.through ?? 61;
+  // 000065 (Awards Night's ~2,600 nominations) loads only when asked for.
+  const through = opts.through ?? 64;
   if (through >= 15) await db.exec(await migration('000015_quick_ratings.sql'));
   if (through >= 16) await db.exec(await migration('000016_public_ratings_and_platform.sql'));
   if (through >= 17) await db.exec(await migration('000017_user_ratings_table.sql'));
@@ -191,9 +198,21 @@ export async function freshDb(opts: { beforeMigrations?: string; through?: 14 | 
   if (through >= 59) await db.exec(await migration('000059_rate_rush_practice.sql'));
   if (through >= 60) await db.exec(await migration('000060_rating_history.sql'));
   if (through >= 61) await db.exec(await migration('000061_play_games.sql'));
-  await db.exec(GRANTS);
-  // GRANTS re-grants every table; 000044 takes the cache back from the API roles.
-  if (through >= 44) await db.exec('revoke all on public.igdb_cache from authenticated;');
+  if (through >= 62) await db.exec(await migration('000062_quiz_games.sql'));
+  if (through >= 63) await db.exec(await migration('000063_security_tidy.sql'));
+  if (through >= 64) await db.exec(await migration('000064_awards_night.sql'));
+  if (through >= 65) await db.exec(await migration('000065_awards_data.sql'));
+  if (through >= 66) await db.exec(await migration('000066_industry_games.sql'));
+  if (through >= 67) await db.exec(await migration('000067_industry_data.sql'));
+  if (through >= 68) {
+    // The test schema skips 000010 (Now Playing visibility, which 000068 reads) and 000001's Now Playing writes.
+    await db.exec(`create type public.now_playing_visibility as enum ('public', 'friends', 'private');
+      alter table public.profiles add column now_playing_visibility public.now_playing_visibility not null default 'public';
+      create policy "now_playing: owner insert" on public.now_playing for insert to authenticated with check ((select auth.uid()) = user_id);
+      create policy "now_playing: owner update" on public.now_playing for update to authenticated using ((select auth.uid()) = user_id);
+      create policy "now_playing: owner delete" on public.now_playing for delete to authenticated using ((select auth.uid()) = user_id);`);
+    await db.exec(await migration('000068_dropped_games.sql'));
+  }
   return db;
 }
 

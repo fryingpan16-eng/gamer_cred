@@ -13,7 +13,7 @@ export const SUPPORT_EMAIL = 'jjlabber16@gmail.com';
 export const TERMS_VERSION = '2026-11-10';
 
 /** Effective date of the Privacy Policy (shown on /privacy). */
-export const PRIVACY_VERSION = '2026-12-07';
+export const PRIVACY_VERSION = '2026-12-10';
 
 /** How quickly reports are reviewed (Apple expects action within 24 hours). */
 export const REPORT_RESPONSE_HOURS = 24;
@@ -88,14 +88,14 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
   {
     title: 'The short version',
     paragraphs: [
-      'GamerCred collects what it needs to run your account and show what you choose to share. There are no ads, no tracking across other apps or sites, no analytics, and we never sell your data.',
+      'GamerCred collects what it needs to run your account and show what you choose to share. Today there are no ads, no tracking across other apps or sites and no analytics. We never sell your personal data. If we add ads, a Premium subscription or affiliate links later to keep GamerCred running, they\'ll follow the rules in “Ads, store links and your data” below, and we\'ll tell you in the app before they start. Your GamerCred activity is never used for advertising.',
     ],
   },
   {
     title: 'What we collect',
     paragraphs: [
       'Account: your email address, password (stored only as a secure hash by our database provider), username and display name. If you sign in with Google, we receive your email address from Google.',
-      'What you add: your profile picture, ratings and your rating history (every score you\'ve given a game, with the date), reviews and drafts, comments, likes, lists, backlog, your Library (games you own, with platform and format), Rate Rush play (your rounds, the games you marked Didn\'t play, your Guess the Crowd guesses, challenges and community games you send or get, rounds you share, community games you post with their captions, the badges you earn, scores you give in practice mode, and your Higher or Lower runs, Guess the Friend and Year Guess guesses), Now Playing, replays, favourites, platforms and PC specs, friends, blocks, reports you make, and your settings (theme, rating scale, privacy).',
+      'What you add: your profile picture, ratings and your rating history (every score you\'ve given a game, with the date), reviews and drafts, comments, likes, lists, backlog, your Library (games you own, with platform and format), Rate Rush play (your rounds, the games you marked Didn\'t play, your Guess the Crowd guesses, challenges and community games you send or get, rounds you share, community games you post with their captions, the badges you earn, scores you give in practice mode, your Higher or Lower runs, Guess the Friend and Year Guess guesses, and your quiz and Awards Night rounds and answers), Now Playing and the games you drop (with the reason and how far you got, if you say), replays, favourites, platforms and PC specs, friends, blocks, reports you make, and your settings (theme, rating scale, privacy).',
       'Safety and security: when you accepted the terms, counters that limit how often actions can be repeated, and records of moderation decisions.',
       'We don’t collect your location, contacts, or device advertising ID.',
     ],
@@ -103,8 +103,26 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
   {
     title: 'What other players can see',
     paragraphs: [
-      'Your username, display name, profile picture, ratings, published reviews, comments, public lists and activity are visible to other signed-in players (and guests), except players you block or who block you. Your Now Playing and backlog follow your choices in Settings → Privacy. Your Library is private unless you make it public (Settings → Privacy, or the Library page). Drafts, private lists, blocks, reports, your Rate Rush rounds, skipped games and guesses, and your email address are never shown to other players. Ratings you give in Rate Rush are ordinary ratings and public like the rest, unless you turn on practice mode (Settings → Rate Rush): practice scores aren\'t saved as ratings and only show in Rate Rush, to a friend you played a challenge with and in the results of a community game you played. In Rate Rush, your friends see your Guess the Crowd total for the day, a challenge is seen by the two of you, and a round you choose to share shows in your friends\' feeds (how many games you rated and their covers, never single scores). Your rating history is private unless you share it with friends or everyone (Settings → Privacy). Your Higher or Lower best scores show to your friends; your Guess the Friend and Year Guess guesses are only yours, and a friend never sees what you guessed about them. Players whose ratings are close to yours may see you as a taste twin (your name, picture and how closely you match); turn this off in Settings → Privacy. Anyone who can see one of your lists can play it in Rate Rush: its results show everyone\'s totals (how many played, the average score), name only the list\'s creator and the player\'s own friends, and count everyone else without naming them. A community game you post (with its caption) shows in the Community and Friends feeds until you take it down or make the list private, and a game you send waits for the friends you picked. Rate Rush badges show on your profile.',
+      'Your username, display name, profile picture, ratings, published reviews, comments, public lists and activity are visible to other signed-in players (and guests), except players you block or who block you. Your Now Playing (and the games you\'ve dropped, which are seen the same way) and backlog follow your choices in Settings → Privacy. Your Library is private unless you make it public (Settings → Privacy, or the Library page). Drafts, private lists, blocks, reports, your Rate Rush rounds, skipped games and guesses, and your email address are never shown to other players. Ratings you give in Rate Rush are ordinary ratings and public like the rest, unless you turn on practice mode (Settings → Rate Rush): practice scores aren\'t saved as ratings and only show in Rate Rush, to a friend you played a challenge with and in the results of a community game you played. In Rate Rush, your friends see your Guess the Crowd total for the day, a challenge is seen by the two of you, and a round you choose to share shows in your friends\' feeds (how many games you rated and their covers, never single scores). Your rating history is private unless you share it with friends or everyone (Settings → Privacy). Your Higher or Lower best scores show to your friends; your Guess the Friend and Year Guess guesses are only yours, and a friend never sees what you guessed about them. Players whose ratings are close to yours may see you as a taste twin (your name, picture and how closely you match); turn this off in Settings → Privacy. Anyone who can see one of your lists can play it in Rate Rush: its results show everyone\'s totals (how many played, the average score), name only the list\'s creator and the player\'s own friends, and count everyone else without naming them. A community game you post (with its caption) shows in the Community and Friends feeds until you take it down or make the list private, and a game you send waits for the friends you picked. Rate Rush badges show on your profile.',
       'Likes on reviews and comments are private: only the writer sees how many they got.',
+    ],
+  },
+  {
+    title: 'How we use your data',
+    paragraphs: [
+      'We use your data to run GamerCred: your account, the features you use, what other players can see (as described above), keeping the community safe, and fixing problems.',
+      'Some features combine many players\' activity into totals, such as crowd scores, Trending and Rate Rush results. These show combined numbers, not what any one player did, except where this policy says otherwise.',
+    ],
+  },
+  {
+    title: 'Ads, store links and your data',
+    paragraphs: [
+      'There are no ads on GamerCred today. To help pay for running it, we may later add some of the following. Before any of it starts, we\'ll update this policy and tell you in the app.',
+      'Ads: standard Google ads (Google AdSense on the web, Google AdMob in the apps), always labelled. Google may use cookies or your device\'s advertising ID to choose them, but only with your permission where the law requires it; without it, you\'ll see ads that aren\'t personalised. Players under 18 only get ads that aren\'t personalised. Ads and payments never change rankings, scores, Trending, smart lists or the order of your feeds, and there will never be pop-up or autoplaying ads.',
+      'Your GamerCred activity stays out of advertising: we never give advertisers or Google your ratings, reviews, Backlog, Library or anything else you add, and we never use it to choose ads for you.',
+      'Premium: an optional subscription may remove ads and add extras, such as more of your own stats. In the apps it would be paid through the App Store or Google Play; on the web, through a payment provider. We\'d receive confirmation of your subscription, never your full card details. Everything that\'s free today stays free.',
+      'Store links: game pages may list where to buy a game. Some links may include affiliate codes that earn GamerCred a small commission; we\'ll say so where they appear. Following a link takes you to the store\'s own site, under its own privacy policy.',
+      'We will never sell your personal data.',
     ],
   },
   {

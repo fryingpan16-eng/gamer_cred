@@ -2,7 +2,7 @@
 
 The one list of next steps and to-dos. Claude reads this instead of re-deriving status, updates it when work lands, and reminds you of open items.
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-10_
 
 ## Tech stack
 - Expo + React Native + Expo Router, TypeScript (strict); iOS, Android, web
@@ -14,7 +14,7 @@ _Last updated: 2026-12-07_
 - `app/(tabs)/` — Home, Search, Post (Review Studio), Stats, Profile
 - `app/game/[id].tsx`, `app/review/[id].tsx`, `app/reviews/[gameId].tsx`
 - `src/services/` (Supabase calls) · `src/hooks/` (queries) · `src/utils/queryKeys.ts`
-- `supabase/migrations/` (000001–000061) · `supabase/tests/` · `supabase/name-rules/`
+- `supabase/migrations/` (000001–000068) · `supabase/tests/` · `supabase/name-rules/` · `supabase/awards/` · `supabase/industry/`
 
 ## Completed
 - Auth, search, Review Studio, profiles, game and studio pages, feeds, trending, friends
@@ -46,9 +46,15 @@ _Last updated: 2026-12-07_
 - Rate Rush phase 5 (000059, built and deployed 2026-12-07): practice mode. "Save my Rate Rush ratings to my profile" (Play tab + Settings → Rate Rush, on by default); practice scores stay in Rate Rush (results, friend match, challenge + community game side by side, badges; not dealt again) and never reach your ratings, Stats, crowd numbers, Trending, smart lists, taste twins or Backlog. Practice badge on cards and results; Played on hidden in practice. Privacy Policy updated
 - Rating history (000060, built and deployed 2026-12-07): every score kept (one per game per day, latest = your rating; trigger-written, existing ratings seeded), "Your history" on game pages, Stats → Taste Over Time, "Changed their mind" on profiles; Settings → Privacy → Who can see my rating history (Only me default / Friends / Everyone). Privacy Policy updated
 - Play games (000061, built and deployed 2026-12-07): Re-rate (ratings 30+ days old, old score hidden, then and now + consistency, Keep the old score), Higher or Lower (crowd score runs, friends' best today/ever), Guess the Friend (a friend's current ratings, ½–5 stars), Year Guess (release year or console generation). Crowd = IGDB until 5 GamerCred ratings, then GamerCred's average
+- Quiz games (000062, built 2026-12-09; not deployed yet): Zoom Out, Studio Match, Platform Detective, Odd One Out, Timeline, Series Order on the Play tab (Quizzes panel, `/play/quiz/[kind]`). One server engine, answers hidden until you answer. igdb-proxy now saves each game's cover and IGDB series in `public.games` and rebuilds the pool once to fill them. Privacy Policy updated (2026-12-09)
+- Industry quizzes (000066–000067, built 2026-12-10; not deployed yet): a new Industry panel on the Play tab with Who Owns Them Now?, Engine Room, Made Where?, First Out, Dev or Publisher, Best-Seller Showdown, Who Scored It? and Industry Mix, all on the quiz engine (`/play/quiz/[kind]`). igdb-proxy now also saves each game's engines, publishers and its developers' countries (filled for the pool at its next weekly rebuild; those four quizzes say "still arriving" until then). Owners (131 studios, Wikidata's current parent companies walked up to a known owner, checked by hand), 78 best-sellers (Wikipedia) and ~1,740 composer / director credits (Wikidata) are a generated migration: `python3 scripts/generate-industry.py fetch`, check the TSV diffs (owners most of all), then `python3 scripts/generate-industry.py sql <new migration>`
+- Dropped games (000068, built 2026-12-10; not deployed yet): Now Playing ⋯ → Drop game (optional reason and how far, optional Backlog removal); a Dropped panel under Now Playing (Pick up, ✕) and on profiles, seen like Now Playing. Not in Stats yet. Privacy Policy revised the same day: dropped games, a "How we use your data" section, and "Ads, store links and your data" setting the rules for future Google ads, Premium and affiliate links (no ads today; GamerCred activity never used for ads; never sell personal data).
+- Awards Night (000064–000065, built 2026-12-10; not deployed yet): its own Play game (tile in More games, `/play/awards`). Pick a ceremony of The Game Awards (2014–2026) or the Spike Video Game Awards (2003–2013) for up to 10 questions, one per category, ending on Game of the Year; or the All-time mix (any year, plus "which year did it win?"). Questions: spot the nominee (the others are well-known games from that year that weren't nominated), pick the winner, find the snub. 2,682 nominations from Wikipedia (each year's The Game Awards article; the Spike article), matched to IGDB by slug through Wikidata (Wikidata's own award data proved incomplete and was dropped); renamed categories share an `award` key; igdb-proxy's new `awards` action turns them into games on the first visit. Credited in plain text. Privacy Policy updated (2026-12-10). Each December: `python3 scripts/generate-awards.py fetch`, check the TSV diff, then `python3 scripts/generate-awards.py sql <new migration>`
+- Play tab tidy-up (2026-12-07, app only): ▶ Play / Resume button on the Rate Rush panel (your rating scale's game), Home's pinned Rate Rush card and its setting removed, the Now Playing tab renamed **Quest Log** (the slots inside keep the name Now Playing), and the Daily no longer sticks on "isn't ready yet" when it was checked before the game pool was built. Rating (or Keep) moves straight to the next card, with a one-line "you vs crowd" strip for the card you just rated (Re-rate keeps its reveal step for Keep my old score). Fixed the phone card layout collapsing (title, slider and Rate button piled onto the buttons).
 - IGDB cache: service-role only, purge keeps 60 days to match the outage fallback (000044); game records saved on the device for instant covers
 
 ## Your to-do list (only you can do these)
+- [ ] Quiz games + security tidy + Awards Night + Industry quizzes: push migrations 000062–000068 (`! npx supabase db push`) FIRST (the new proxy writes its new `games` columns, `studio_countries` and `award_games`; deployed before them, every game-data write fails), then redeploy the proxy (`! npx supabase functions deploy igdb-proxy`). The first Awards Night visit then matches the ~1,340 nominees to IGDB games (up to half a minute, once). Then play one ceremony and one mix on phone + desktop. The first Play visit afterwards rebuilds the game pool in the background (about a minute) so covers and series fill in; Series Order says "still arriving" until then. Then try each quiz on phone + desktop (Zoom Out's zoom, Platform Detective's multi-pick, the tap-to-order in Timeline / Series Order). Industry: Who Owns Them Now?, Best-Seller Showdown and Who Scored It? work at once; Engine Room, Made Where?, First Out and Dev or Publisher need the pool's next rebuild (weekly) to fill engines / publishers / countries. Play the Industry Mix on phone + desktop (Dev or Publisher's two rows of picks). Dropped: drop a Now Playing game (reasons, Backlog box), then Pick up from the Dropped panel, on phone + desktop.
 - [ ] Rate Rush, rating history and the new games are live (migrations 000053–000061 pushed and igdb-proxy deployed 2026-12-07). Restart Expo (`npx expo start --tunnel ngrok -c`; `expo-haptics` is new, so Expo Go needs the restart) and try: a round on phone + desktop (the first Play visit builds the pool from IGDB, a few seconds), a community game (▶ Play on a list, Send to friends, Post to feed), practice mode (untick the switch on the Play tab, rate a card, check your profile is unchanged), Higher or Lower, Year Guess, Guess the Friend (needs a friend with ratings), rating history (change a game's score on a later day, see "Your history" and Stats → Taste Over Time) and the flip + haptics on a phone. Re-rate only has games once ratings are 30 days old.
 - [ ] Generations: check the IGDB platform ids once: `! cd supabase/functions/igdb-proxy && IGDB_CLIENT_ID=... IGDB_CLIENT_SECRET=... node tools/platform-generations-verify.mjs` and tell Claude about any line marked `!! NOT ON IGDB` or with the wrong name
 - [ ] Phones (Expo Go): restart `npx expo start -c` and reload Expo Go to get comments + on-device game records
@@ -56,7 +62,7 @@ _Last updated: 2026-12-07_
 - [ ] Guest browsing, in this order: (1) Supabase → allow anonymous sign-ins; (2) Cloudflare Turnstile widget → `EXPO_PUBLIC_TURNSTILE_SITE_KEY` in `.env`; (3) LAST: Supabase CAPTCHA with the secret (earlier breaks every login)
 - [ ] Supabase Auth: minimum password length 8+, leaked-password protection on
 - [ ] Dev environment: replace the WSL setup with a Docker one (Docker Desktop + WSL integration, a dev container for the project). Then Claude can run Supabase locally (`npx supabase start`, IGDB keys in `supabase/functions/.env`) and add `npm run e2e` (Playwright) for the signed-in screens like Rate Rush, without touching the live database
-- [ ] Ko-fi page (when monetization starts); tell Claude your country for "Where to buy"
+- [ ] When monetization starts: Ko-fi page (until Premium), Google AdSense / AdMob accounts and a Google-certified consent banner, App Store / Google Play subscription setup for Premium; tell Claude your country for "Where to buy"
 
 ## Alpha launch: web + Android APK together (next)
 Done: migration 000049 pushed and `igdb-proxy` (14-day game page cache) redeployed 2026-11-15; `eas.json` (`preview` = APK for friends, `production` = Play AAB), app name GamerCred, dark splash + placeholder pixel "GC" icon; profile pictures limited to 1 check per hour; `igdb-proxy` (how long to beat) and `avatar` deployed 2026-11-10.
@@ -71,7 +77,7 @@ Done: migration 000049 pushed and `igdb-proxy` (14-day game page cache) redeploy
 - [ ] Claude: `eas build -p android --profile preview` → share the APK link and the web link the same day (friends allow "install unknown apps")
 
 ## Before alpha
-- Visual check of Rate Rush on phone + desktop: Play menu, a round in each game, the reveal, results, the Home card; drag the Score Rush slider on a real phone (inside a scrolling page). Phase 2: the Daily in one game then another, Guess the Crowd to the end, a Gen 3 and a PC themed round, a challenge both ways with a second account, Share to Friends showing in the other account's Friends feed, taste twins
+- Visual check of Rate Rush on phone + desktop: Play menu, a round in each game, the reveal, results; drag the Score Rush slider on a real phone (inside a scrolling page). Phase 2: the Daily in one game then another, Guess the Crowd to the end, a Gen 3 and a PC themed round, a challenge both ways with a second account, Share to Friends showing in the other account's Friends feed, taste twins
 - Visual check of the light theme on every screen (phone + desktop)
 - Visual check of the modernised chrome on signed-in screens and on a real phone (Expo Go): shadows and rounded bevels (only Sign In was checked, in all 6 themes on web)
 - Visual check of the bigger text on every screen (phone + desktop): nothing cut off or crowded (game page already checked in code)
@@ -113,7 +119,7 @@ A game for rating a big backlog fast: random popular games, 10 at a time, with s
 
 **Navigation**
 - Play tab replaces Stats: Home, Search, Play, Post, Profile (phone bottom bar + desktop sidebar). Stats moves into Profile as its own section; `/stats` links redirect there.
-- Pinned Home card above the Community / Friends / Lists bar: Daily Round ready, challenges waiting, Play button. ✕ hides it, Settings brings it back. Guests get the members-only prompt.
+- ~~Pinned Home card~~ removed 2026-12-07: Rate Rush has its own Play tab (▶ Play on the Rate Rush panel). `profiles.rate_rush_card_hidden` is unused.
 
 **The pool**
 - IGDB's top 1,000 by "Played" popularity (not rating), through `igdb-proxy`, cached for a week. Remasters merged, `game_overrides` respected. Later: switch to GamerCred's own rating counts once there are enough players.
@@ -132,7 +138,7 @@ A game for rating a big backlog fast: random popular games, 10 at a time, with s
 - Themed rounds: one console generation (Gen 3 … Gen 9, PC) from the generation data, with a per-generation popularity list so old generations don't run dry.
 
 **Social**
-- Challenge a friend: send your round's 10 games; it waits in their Play hub and Home card (no push); they play it in the same game you sent it from; side-by-side results.
+- Challenge a friend: send your round's 10 games; it waits in their Play hub (no push); they play it in the same game you sent it from; side-by-side results.
 - Taste twins: players whose ratings match yours most, with Add friend; blocked players hidden.
 - Share to Friends: opt-in round summary in the Friends feed (no free text). Single ratings still never appear in feeds.
 
@@ -141,7 +147,7 @@ A game for rating a big backlog fast: random popular games, 10 at a time, with s
 - **Play → Create** opens the normal list editor for a new list.
 - The creator sets which game it's played in (Star / Tier / Score Rush): a new list setting. Lists without one play as Star Rush until the owner picks.
 - Played 10 cards at a time with progress saved; results fill in as you go. Games you've already rated show your rating: Keep it or pick a new score.
-- Send to friends: it waits in their Play hub and Home card, like a challenge. Everyone else finds it through the feed or Play → Community games (New / Popular / search). Public share links come with roadmap C. Only public lists can be sent or posted; private lists are for you to play.
+- Send to friends: it waits in their Play hub, like a challenge. Everyone else finds it through the feed or Play → Community games (New / Popular / search). Public share links come with roadmap C. Only public lists can be sent or posted; private lists are for you to play.
 - Post to feed (opt-in): a post in both Community and Friends ("Sam made a Rate Rush game: Best 90s shooters · 25 games · ▶ Play") with an optional short caption. The caption passes the word filters (`containsObjectionable` + `reject_objectionable` trigger), has ⚑ Report and hides blocked players; posts get an hourly cap.
 - Results: totals for everyone (players, average for each game, most divisive game), plus side-by-side comparisons with the creator and your friends. Strangers' names are never listed.
 - The list page itself stays score-free (list rule in CLAUDE.md); scores only show on the results screen.
@@ -180,10 +186,68 @@ A game for rating a big backlog fast: random popular games, 10 at a time, with s
 
 **Later (not chosen this time):** daily streak, pool progress with milestones, This or That (pick the better of two games you've rated); from the 2026-12-07 brainstorm: Bracket, Top 5 Draft, Sort It, Tier Sweep, Whose Take?, Defend Your Take, Weekly Crowd Pick, Taste Duel.
 
+## Possible adds (ideas to bring back later)
+
+**Quiz games from public data** (brainstorm 2026-12-09, nothing decided). Every quiz credits its source in plain text, and answers stay on the server until you guess (like Year Guess).
+
+From IGDB (already fetched through `igdb-proxy`):
+1. ✅ Zoom Out (built 2026-12-09): a cover starts zoomed into a corner and zooms out step by step; fewer steps, more points.
+2. Blur Reveal: a blurred screenshot or artwork sharpens over time.
+3. ✅ Studio Match (built 2026-12-09): which studio made it? 4 choices, the wrong ones from the same genre and years.
+4. ✅ Platform Detective (built 2026-12-09): which consoles did it launch on? Pick all that apply (uses generations).
+5. Blurb Guess: IGDB's summary with the title, characters and studio blanked out; guess the game.
+6. ✅ Odd One Out (built 2026-12-09): 4 games, 3 share a hidden link (studio, series, year, engine, theme); spot the odd one.
+7. ✅ Timeline (built 2026-12-09): drag 5 games into release order (a harder Year Guess).
+8. How Long to Beat?: guess the main-story length band (IGDB time-to-beat).
+9. ✅ Series Order (built 2026-12-09): put a series' entries in order.
+10. Character Line-up: a character portrait, pick the game (IGDB character data is patchy: popular games only).
+
+From Steam's public data (PC only; needs Steam ↔ IGDB matching and a new proxy section):
+11. Achievement Rarity: guess what % of players unlocked an achievement.
+12. Player Peak: which of two games has more players right now (live Higher or Lower).
+13. Review Split: guess a game's Steam review rating (Overwhelmingly Positive … Mixed).
+
+From Wikidata (open licence, uneven coverage):
+14. ✅ Who Composed It? → built as Who Scored It? (2026-12-10, 000066).
+15. ✅ Sales Ladder → built as Best-Seller Showdown (2026-12-10, 000066): which of two sold more (Wikipedia's best-selling games and consoles).
+16. ✅ Award Winners → built as Awards Night (2026-12-10, 000064): The Game Awards + Spike, nominees, winners, snubs and years.
+
+From GamerCred's own data (once there are enough players):
+17. Most Divisive: which game has the biggest gap between GamerCred players and IGDB?
+18. Backlog Roulette: what % of players have this game in their Backlog?
+19. Genre Taste Test: guess your own average score for a genre before Stats reveals it.
+
+Built 2026-12-09: 1, 3, 4, 6, 7, 9 (migration 000062). Most shareable next: Achievement Rarity.
+
+**Daily puzzles** (brainstorm 2026-12-10, still being thought through; nothing decided). One puzzle per UTC day for everyone (like `rate_rush_daily_today()`), scored on the server, in our own look and names (no copies of existing daily games):
+1. Mystery Game: guess today's game in 6 tries; each guess shows year higher or lower, plus whether genre, platform, studio, engine, series and owner match.
+2. Four Shelves: 16 games into 4 hidden groups of four (composer, engine, owner, year…), 4 mistakes allowed, easy to sneaky.
+3. Daily Zoom: one cover a day, zooming out after each wrong guess (reuses Zoom Out).
+4. Daily Timeline: 6 games in release order, 3 tries, each check shows which are in place.
+5. Studio Chain: get from game A to game B through shared studios, composers, directors or series.
+Around them: streaks, a chart of how many guesses your wins took, a share card of counts and covers only (Friends feed), a friends leaderboard for the day, an archive to replay past days as practice, and a Daily panel on Play with a check mark beside each one finished. First idea: start with Mystery Game and Four Shelves.
+
+**Daily reasons to come back** (brainstorm 2026-12-10, to narrow down together later; nothing decided). Each takes 2–5 minutes and gives a reason to return tomorrow. Within our rules: no popups or nags, never pay-to-rank.
+- Something new today: the daily puzzles above and the existing daily Rate Rush; **Question of the Day** ("Best final boss?", answered by picking a game, results revealed tomorrow); **On This Day** ("20 years ago today, X came out", from IGDB release dates, one-tap rate).
+- Something that's yours: a **play diary** (one-tap "played today" check-in on Now Playing games, optional note; builds hours, streaks and a year in review); **out today** (Backlog games releasing today or getting a new version); visible progress (Gamer Cred score, ratings this week, badges).
+- Other people: today's friend results ("Sam got Mystery Game in 3. Beat it?"); a waiting-for-you list (challenges, replies to your reviews, new reviews of games you've rated); a daily taste-twin pick (one game a taste twin loved that you haven't played).
+- The pull back: **one streak for everything** (any daily action counts, a few free skip days); an **opt-in daily reminder** (push, at most once a day at a chosen time, a quiet summary, never "you're about to lose your streak!"; needs a push setup and a Privacy Policy update).
+- First idea: a **Today** panel at the top of Home that gathers the daily puzzles, Question of the Day, the Now Playing check-in, out today and friends' results, with the streak counter on it.
+
+**Dropped in Stats** (2026-12-10): dropped games are built (000068); still to add: a Stats card (reasons, how far, drop rate by genre).
+
+**Play without an account** (proposed 2026-12-07, not decided): guests (anonymous sessions) play Rate Rush, the Daily, Guess the Crowd, Higher or Lower and Year Guess, always in practice mode (never in crowd scores or Trending). Registering upgrades the guest account in place and offers to save their practice scores as real ratings (a panel on the results, no popups). Guess the Friend, Re-rate, challenges and posting stay members-only. Unused guest accounts cleared after 30 days; Privacy Policy guest section. Pairs with public share links for community games (open a link, play as a guest).
+
 ## After alpha (planned)
 - **Where to buy:** plain-text store chips filtered to the game's platforms; locale region with a Settings override; affiliate codes later with a "may earn a commission" note
-- **Support:** web-only Ko-fi "Buy the dev a tea"; cosmetic supporter tier (badge, card trim, themes, banner); never pay-to-rank
-- Tasteful "Sponsored" feed cards only at real scale
+- **Support:** web-only Ko-fi "Buy the dev a tea" until Premium exists (may fold into it); never pay-to-rank
+- **Monetization: trust first, then Google ads + Premium** (decided 2026-12-10; replaces the earlier ads-and-data plan). Player data is never used for advertising or sold, and no insights reports.
+  1. Build the user base with no ads.
+  2. Then standard Google ads: AdSense (web) / AdMob (apps), labelled slots only (never in rankings, scores, review lists, smart lists or feed order; never popups, interstitials or autoplay; never in the review writer, Settings or dialogs). Google's own ad personalisation needs a Google-certified consent banner in the EU / UK, a "Do Not Sell or Share" option for California and Apple's tracking prompt (ATT) on iOS; without consent, Google serves non-personalised ads. Under-18s get non-personalised ads only.
+  3. Premium subscription: no ads, plus extras such as deeper personal Stats (year in review, rating trends, history charts) and cosmetic perks. Today's Stats stay free. Web pays through a payment provider (e.g. Stripe); the iOS / Android apps must use the stores' own subscriptions (no external payment links in the apps). Never pay-to-rank.
+  4. Affiliate "Where to buy" links (below) fit alongside either.
+  The Privacy Policy already sets these rules (2026-12-10, "Ads, store links and your data"). When ads or Premium actually start: update it with the real providers (Google, the payment provider, e.g. RevenueCat to sync store and web subscriptions), bump PRIVACY_VERSION and tell players in the app.
+  Launch status: no users yet (nothing launched as of 2026-12-10), so everyone signs up under this policy; there's no earlier data to get permission for.
 - **Steam library import** (decided 2026-11-25: after alpha; roadmap B). The Library (000052) is ready for it: `library_entries.source` = 'steam', and server-side writes skip the hourly cap.
   - Ownership check: Steam OpenID sign-in → SteamID, through a new Edge Function (never trust a typed SteamID)
   - Matching: Steam app id → IGDB game via IGDB `external_games` (through `igdb-proxy`, rate limited); skip DLC, soundtracks, tools and editions; fold remasters/versions into their original; platform = PC (Windows)
@@ -204,3 +268,4 @@ A game for rating a big backlog fast: random popular games, 10 at a time, with s
 ## To do later (your list)
 _Add items here yourself, or tell Claude "remind me to … later" / "add … to the to-do list". Claude adds them here (dated) and reminds you._
 - [ ] Switch `src/types/database.types.ts` to generated types (`npx supabase gen types`) once the schema settles, around alpha; keep a small override layer for exact shapes such as feed `kind` (added 2026-11-04)
+- [ ] Narrow down the daily puzzles and daily reasons to come back (both under "Possible adds") into build targets, when you ask (added 2026-12-10)

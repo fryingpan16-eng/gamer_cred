@@ -8,7 +8,7 @@ import { showToast } from '@/hooks/useToastStore';
 
 /**
  * "+ Add" for your backlog and the game picker it opens. The one add flow,
- * used by the Now Playing tab's Backlog card and your profile's Backlog card.
+ * used by the Quest Log tab's Backlog card and your profile's Backlog card.
  */
 export function BacklogAddButton() {
   const viewerId = useMemberId();

@@ -179,6 +179,16 @@ export type RateRushTheme = (typeof RATE_RUSH_THEMES)[number];
  */
 export type RateRushPoolRequest = { action: 'popular'; entity_type: 'games'; generation?: RateRushTheme };
 
+/** Awards Night (000064): igdb-proxy action 'awards'. */
+export type AwardsMatchRequest = { action: 'awards'; entity_type: 'games' };
+
+export type AwardsMatchResponse = {
+  /** Nominees still to match after this call (0 once done). */
+  pending: number;
+  /** Nominees matched by this call, or null when there was nothing to do. */
+  matched: number | null;
+};
+
 export type RateRushPoolResponse = {
   /** Games in the pool (0 = not built yet and the build failed). */
   size: number;
@@ -267,6 +277,12 @@ export type IgdbGameResult = {
   launchPlatformIds?: number[];
   genres: string[];
   developers: string[];
+  /** IGDB series ("collections"). Missing on records cached before the quiz games (000062). */
+  collections?: string[];
+  /** Industry quizzes (000066): engines, publishers and the developers' countries (ISO 3166-1 numeric). Missing on older records. */
+  engineNames?: string[];
+  publisherNames?: string[];
+  studioCountries?: { name: string; country: number }[];
   /** Remasters of this game (not entries of their own) and their release years, ascending. */
   remasterCount: number;
   remasterYears: number[];

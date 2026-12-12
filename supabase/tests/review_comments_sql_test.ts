@@ -57,7 +57,10 @@ Deno.test('only the writer edits (marked edited, ids/times kept); nobody deletes
   await asUser(db, THIRD, 'update public.review_comments set content = $1 where id = $2', ['hijack', id]);
   assertEquals((await page(db, ME, reviewId))[0]!.edited_at, null);
 
-  await asUser(db, ME, `update public.review_comments set content = 'second', user_id = $1, created_at = now() - interval '9 days' where id = $2`, [THIRD, id]);
+  // Only the text can be changed (column grants): the author and times are refused outright.
+  await assertRejects(() => asUser(db, ME, `update public.review_comments set user_id = $1 where id = $2`, [THIRD, id]), Error, 'permission denied');
+  await assertRejects(() => asUser(db, ME, `update public.review_comments set created_at = now() - interval '9 days' where id = $1`, [id]), Error, 'permission denied');
+  await asUser(db, ME, `update public.review_comments set content = 'second' where id = $1`, [id]);
   const [row] = await asOwner<{ content: string; user_id: string; edited_at: string | null; created_at: string }>(
     db,
     `select content, user_id, edited_at, created_at from public.review_comments where id = '${id}'`,
@@ -65,8 +68,8 @@ Deno.test('only the writer edits (marked edited, ids/times kept); nobody deletes
   assertEquals([row!.content, row!.user_id, row!.edited_at !== null], ['second', ME, true]);
   assertEquals(Date.now() - new Date(row!.created_at).getTime() < 60_000, true);
 
-  await asUser(db, ME, 'delete from public.review_comments where id = $1', [id]);
-  await asUser(db, OTHER, 'delete from public.review_comments where id = $1', [id]);
+  await assertRejects(() => asUser(db, ME, 'delete from public.review_comments where id = $1', [id]), Error, 'permission denied');
+  await assertRejects(() => asUser(db, OTHER, 'delete from public.review_comments where id = $1', [id]), Error, 'permission denied');
   assertEquals((await page(db, ME, reviewId)).length, 1);
 });
 

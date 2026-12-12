@@ -18,13 +18,14 @@ type NowPlayingSlotCardProps = {
   onAssign: () => void;
   onEdit: () => void;
   onRemove: () => void;
+  onDrop: () => void;
   onReview: () => void;
 };
 
 /**
  * One Now Playing slot. Empty: big "+" target. Filled: cover, title, score
  * badge, notes snippet. Tapping the cover opens the game page; the ⋯ menu
- * changes the game or removes it.
+ * changes the game, drops it (Dropped list, 000068) or removes it.
  */
 export function NowPlayingSlotCard({
   slot,
@@ -35,6 +36,7 @@ export function NowPlayingSlotCard({
   onAssign,
   onEdit,
   onRemove,
+  onDrop,
   onReview,
 }: NowPlayingSlotCardProps) {
   const [pressed, setPressed] = useState(false);
@@ -50,6 +52,7 @@ export function NowPlayingSlotCard({
           {filled ? (
             <MoreMenu label={`${title} in slot ${slot}`} actions={[
                 { label: 'Change game', onPress: onAssign },
+                { label: 'Drop game', onPress: onDrop },
                 { label: 'Remove from Now Playing', variant: 'danger', onPress: onRemove },
               ]} />
           ) : null}

@@ -17,6 +17,19 @@ export const POOL_CANDIDATES = 1500;
 export const POOL_PAGE = 500;
 /** The pool is rebuilt at most once a week. */
 export const POOL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * Pools built before this carry no quiz data (covers and IGDB series in
+ * public.games, 000062): the first visit after the deploy rebuilds once.
+ */
+export const POOL_DATA_SINCE_MS = Date.parse('2026-12-09T00:00:00Z');
+
+/** Still good: built within the week, and after the last change to what a build saves. */
+export function poolIsCurrent(refreshedAt: string | null, now: number): boolean {
+  if (refreshedAt === null) return false;
+  const built = Date.parse(refreshedAt);
+  return Number.isFinite(built) && built >= POOL_DATA_SINCE_MS && now - built < POOL_TTL_MS;
+}
+
 /** A pool smaller than this counts as missing (a refresh that went wrong). */
 export const POOL_MIN_SIZE = 100;
 /** IGDB's popularity kind used for the pool. */
