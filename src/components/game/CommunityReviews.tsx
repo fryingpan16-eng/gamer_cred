@@ -9,7 +9,7 @@ import { useGameReviewStats } from '@/hooks/useGameDetail';
 import { useReviewLikes, useReviewPreview } from '@/hooks/useReviewBrowser';
 import type { GameReviewStats } from '@/services/games';
 
-import { tierDefinition, tierHistogram, tierLabel, tierSpokenName } from '@/utils/rating';
+import { mostRatedTier, tierDefinition, tierHistogram, tierLabel, tierSpokenName } from '@/utils/rating';
 import { useThemeColors } from '@/hooks/useTheme';
 
 /**
@@ -21,8 +21,21 @@ function Distribution({ stats }: { stats: GameReviewStats }) {
   const buckets = tierHistogram(stats.distribution);
   const max = Math.max(1, ...buckets.map((b) => b.count));
   const perfect = buckets.find((b) => b.perfect > 0)?.perfect ?? 0;
+  // The tier most players gave it (from 10 ratings): an average can hide a game most call S.
+  const most = mostRatedTier(stats.distribution, stats.average);
   return (
     <View className="flex-1 gap-1">
+      {most ? (
+        <Text
+          className="text-retrogamingpc-xs text-retrogamingpc-text-muted"
+          accessibilityLabel={`Most rated ${tierSpokenName(most.tier)}, ${Math.round((most.count / most.total) * 100)} percent of ratings`}
+        >
+          Most rated{' '}
+          <Text className="font-bold text-retrogamingpc-text-bright">{tierLabel(most.tier)}</Text>
+          {' · '}
+          {Math.round((most.count / most.total) * 100)}% of ratings
+        </Text>
+      ) : null}
       <View
         className="h-16 flex-row items-end gap-px"
         accessibilityLabel={`Tier distribution: ${buckets

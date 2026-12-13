@@ -5,23 +5,32 @@ import { Pressable, Text, View } from 'react-native';
 import { CoverTile } from '@/components/profile/CoverTile';
 import { IgdbAttribution } from '@/components/search/IgdbAttribution';
 import { Thumbnail } from '@/components/search/Thumbnail';
-import { RetroGamingPCAlert, RetroGamingPCBadge, RetroGamingPCButton, RetroGamingPCPanel, RetroGamingPCSpinner, RetroGamingPCStarRating } from '@/components/ui';
+import { QuickRating } from '@/components/rating/QuickRating';
+import { RetroGamingPCAlert, RetroGamingPCBadge, RetroGamingPCButton, RetroGamingPCPanel, RetroGamingPCSpinner, RetroGamingPCTierBadge } from '@/components/ui';
+import type { TierCode } from '@/constants/ratingRubric';
 import { UserName } from '@/components/user/UserName';
 import { useGameLookup } from '@/hooks/useGames';
 import { useDailyBoard, useDailySet, useGuessTheCrowd, useMyGuesses, useRateRushPool } from '@/hooks/useRateRush';
 import type { CrowdGuess } from '@/services/rateRush';
 import type { IgdbGameResult } from '@/types/igdb';
 import { tapHaptic } from '@/utils/haptics';
-import { GUESS_MAX_POINTS, guessVerdict, nextDailyIn } from '@/utils/rateRush';
+import { MOST_RATED_MIN, numericToTier, toStoredRating } from '@/utils/rating';
+import { GUESS_MAX_POINTS, guessVerdict, nextDailyIn, rankTier, tierRank } from '@/utils/rateRush';
 
-import { crowdSourceLabel, scoreInGame } from './CrowdReveal';
+import { crowdSourceLabel } from './CrowdReveal';
 
-const stars = (score: number) => scoreInGame(score, 'stars');
+/** The crowd's tier, the answer: frozen with the Daily (older rows: the average's tier). */
+const crowdTier = (g: CrowdGuess): TierCode | null =>
+  g.crowdTier !== null ? rankTier(g.crowdTier) : g.crowd !== null ? rankTier(tierRank(g.crowd)) : null;
+
+/** The answer is the most rated tier once a game had 10 GamerCred ratings (000069). */
+const isMostRated = (g: CrowdGuess) => g.source === 'gamercred' && g.crowdCount >= MOST_RATED_MIN;
 
 /**
- * Guess the Crowd (000056): today's Daily games, one at a time. Guess how
- * everyone rated each one (½ to 5 stars); the closer, the more points (100
- * each). Each target was frozen when the Daily was made, so everyone guesses
+ * Guess the Crowd (000056, by tier since 000069): today's Daily games, one at a
+ * time. Guess the crowd's tier (the most rated tier from 10 GamerCred ratings,
+ * else the average's), with Tier Rush's chips (one S): the right tier is 100
+ * points, one tier off 40. Each target was frozen when the Daily was made, so everyone guesses
  * the same number. After the tenth: your total and your friends' for the day.
  */
 export function GuessTheCrowd() {
@@ -33,7 +42,8 @@ export function GuessTheCrowd() {
   const lookup = useGameLookup(gameIds);
   const guess = useGuessTheCrowd(day);
   const [reveal, setReveal] = useState<number | null>(null);
-  const [picked, setPicked] = useState<number | null>(null);
+  // The picked tier, as the chips' rating (the S chip is the perfect S).
+  const [picked, setPicked] = useState<TierCode | null>(null);
 
   if (pool.isPending) return <RetroGamingPCSpinner label="Dealing today's games…" />;
   if (pool.isError) return <RetroGamingPCAlert message={pool.error.message} />;
@@ -57,7 +67,7 @@ export function GuessTheCrowd() {
     if (picked === null) return;
     tapHaptic();
     guess.mutate(
-      { gameId: currentId, guess: Math.round(picked * 20) },
+      { gameId: currentId, guess: tierRank(toStoredRating({ scale: 'tier', value: picked }).numeric) },
       {
         onSuccess: () => {
           setReveal(currentId);
@@ -90,8 +100,17 @@ export function GuessTheCrowd() {
               <GuessReveal result={result} />
             ) : (
               <View className="gap-2">
-                <Text className="text-retrogamingpc-sm text-retrogamingpc-text">How did the crowd rate it? Pick ½ to 5 stars.</Text>
-                <RetroGamingPCStarRating stars={picked} onChange={setPicked} size={32} cell={40} />
+                <Text className="text-retrogamingpc-sm text-retrogamingpc-text">Which tier does the crowd put it in?</Text>
+                <QuickRating
+                  gameId={currentId}
+                  value={picked ? toStoredRating({ scale: 'tier', value: picked }) : null}
+                  onChange={(next) => setPicked(next ? numericToTier(next.numeric) : null)}
+                  size="regular"
+                  scale="tier"
+                  oneS
+                  showTierBadge={false}
+                  gameName={`the crowd's tier for ${name}`}
+                />
               </View>
             )}
           </View>
@@ -110,7 +129,7 @@ export function GuessTheCrowd() {
         </View>
       </RetroGamingPCPanel>
       <Text className="text-retrogamingpc-xs text-retrogamingpc-text-muted">
-        Guesses are final. The crowd is GamerCred players once 5 have rated a game, IGDB&apos;s community score until then.
+        Guesses are final. The crowd&apos;s tier is the one most GamerCred players gave a game once 10 have rated it, else the tier of its average (GamerCred&apos;s from 5 ratings, IGDB&apos;s community score until then).
       </Text>
       <IgdbAttribution />
     </View>
@@ -119,16 +138,31 @@ export function GuessTheCrowd() {
 
 function GuessReveal({ result }: { result: CrowdGuess }) {
   const source = crowdSourceLabel({ gameId: result.gameId, crowd: result.crowd, count: result.crowdCount, source: result.source });
+  const crowd = crowdTier(result);
   return (
     <View className="retrogamingpc-bevel-inset gap-1 bg-retrogamingpc-dark p-2" accessibilityLiveRegion="polite">
       <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
-        <Text className="text-retrogamingpc-sm text-retrogamingpc-text">
-          You: <Text className="font-mono font-bold text-retrogamingpc-text-bright">{stars(result.guess)}</Text>
-        </Text>
-        <Text className="text-retrogamingpc-sm text-retrogamingpc-text">
-          Crowd: <Text className="font-mono font-bold text-retrogamingpc-text-bright">{result.crowd === null ? '—' : stars(result.crowd)}</Text>
-        </Text>
-        <RetroGamingPCBadge label={`+${result.points} · ${guessVerdict(result.points)}`} variant={result.points >= 80 ? 'published' : 'neutral'} />
+        <View className="flex-row items-center gap-1.5">
+          <Text className="text-retrogamingpc-sm text-retrogamingpc-text">You:</Text>
+          <RetroGamingPCTierBadge tier={rankTier(result.guess)} size="compact" />
+        </View>
+        <View className="flex-row items-center gap-1.5">
+          <Text className="text-retrogamingpc-sm text-retrogamingpc-text">Crowd:</Text>
+          {crowd === null ? (
+            <Text className="font-mono font-bold text-retrogamingpc-text-bright">—</Text>
+          ) : (
+            <>
+              <RetroGamingPCTierBadge tier={crowd} size="compact" />
+              {isMostRated(result) ? <Text className="text-retrogamingpc-xs text-retrogamingpc-text">most rated</Text> : null}
+              {result.crowd !== null ? (
+                <Text className="font-mono text-retrogamingpc-sm text-retrogamingpc-text-bright">
+                  {isMostRated(result) ? `· avg ${result.crowd}` : `${result.crowd}/100`}
+                </Text>
+              ) : null}
+            </>
+          )}
+        </View>
+        <RetroGamingPCBadge label={`+${result.points} · ${guessVerdict(result.points)}`} variant={result.points >= GUESS_MAX_POINTS ? 'published' : 'neutral'} />
       </View>
       {source ? <Text className="text-retrogamingpc-xs text-retrogamingpc-text-muted">{source}</Text> : null}
     </View>
@@ -175,9 +209,19 @@ function GuessResults({
                   <Text className="flex-1 text-retrogamingpc-sm text-retrogamingpc-text-bright" numberOfLines={2}>
                     {name}
                   </Text>
-                  <Text className="font-mono text-retrogamingpc-xs text-retrogamingpc-text">
-                    {g ? `${stars(g.guess)} vs ${g.crowd === null ? '—' : stars(g.crowd)}` : '—'}
-                  </Text>
+                  {g ? (
+                    <View className="flex-row items-center gap-1" accessibilityLabel={`You ${rankTier(g.guess)}, crowd ${crowdTier(g) ?? 'unknown'}`}>
+                      <RetroGamingPCTierBadge tier={rankTier(g.guess)} size="compact" />
+                      <Text className="font-mono text-retrogamingpc-xs text-retrogamingpc-text">vs</Text>
+                      {crowdTier(g) === null ? (
+                        <Text className="font-mono text-retrogamingpc-xs text-retrogamingpc-text">—</Text>
+                      ) : (
+                        <RetroGamingPCTierBadge tier={crowdTier(g)!} size="compact" />
+                      )}
+                    </View>
+                  ) : (
+                    <Text className="font-mono text-retrogamingpc-xs text-retrogamingpc-text">—</Text>
+                  )}
                   <Text className="w-10 text-right font-mono text-retrogamingpc-sm font-bold text-retrogamingpc-text-bright">{g ? g.points : 0}</Text>
                 </Pressable>
               );

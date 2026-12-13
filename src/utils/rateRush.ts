@@ -9,9 +9,11 @@ import type { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { generationGroup } from '@/constants/generations';
 import { defaultPlayedOnPlatform } from '@/constants/platforms';
-import { NUMERIC_MAX, NUMERIC_MIN } from '@/constants/ratingRubric';
+import { NUMERIC_MAX, NUMERIC_MIN, type TierCode } from '@/constants/ratingRubric';
 import type { RateRushStatus } from '@/services/rateRush';
 import type { RateRushBadgeId, RateRushGameId, RateRushRoundKind, RateRushTheme } from '@/types/database.types';
+
+import { numericToTier } from './rating';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -127,16 +129,32 @@ export function sourceParams(source: RateRushSource): Record<string, string> {
 /** Guess the Crowd: ten guesses, 100 points each at best. */
 export const GUESS_MAX_POINTS = 100;
 
-/** The server's scoring (000056), for the explainer: 100 spot on, 2 points off per point of distance. */
-export function guessPoints(guess: number, crowd: number): number {
-  return Math.max(0, GUESS_MAX_POINTS - 2 * Math.abs(guess - crowd));
+/**
+ * Guess the Crowd guesses a tier (000069), stored as a rank: 1 F … 7 S. The
+ * seven chips are Tier Rush's (one S). The SQL twin is rate_rush_tier_rank.
+ */
+export const GUESS_TIERS: readonly TierCode[] = ['F', 'D', 'C', 'B', 'A', 'A+', 'S'];
+
+/** The tier rank (1–7) a 1–100 score falls in; both S tiers are 7. */
+export function tierRank(score: number): number {
+  const tier = numericToTier(score);
+  return GUESS_TIERS.indexOf(tier === 'S**' ? 'S' : tier) + 1;
+}
+
+/** The tier code for a rank (7 → S). */
+export function rankTier(rank: number): TierCode {
+  return GUESS_TIERS[Math.min(GUESS_TIERS.length, Math.max(1, rank)) - 1]!;
+}
+
+/** The server's scoring (000069): the crowd's tier is 100, one tier off 40, else 0. */
+export function guessPoints(guessRank: number, crowdRank: number): number {
+  const off = Math.abs(guessRank - crowdRank);
+  return off === 0 ? GUESS_MAX_POINTS : off === 1 ? 40 : 0;
 }
 
 export function guessVerdict(points: number): string {
-  if (points >= 95) return 'Spot on!';
-  if (points >= 80) return 'So close';
-  if (points >= 50) return 'Not bad';
-  if (points > 0) return 'Way off';
+  if (points >= GUESS_MAX_POINTS) return 'Spot on!';
+  if (points > 0) return 'One tier off';
   return 'Missed it';
 }
 

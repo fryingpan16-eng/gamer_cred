@@ -261,3 +261,53 @@ Deno.test('status: the Daily, your guesses and waiting challenges in one call', 
   await rate(db, ME, daily, daily.game_ids[0]!);
   assertEquals(await status(), { daily_size: 10, daily_round_id: daily.id, daily_answered: 1, daily_finished: false, guessed: 0 });
 });
+
+Deno.test('Guess the Crowd by tier (000069): the right tier 100, one off 40, else 0; the tiers mirror the rubric', async () => {
+  const db = await freshDb({ through: 69 });
+  // The SQL tier ranks follow ratingRubric.ts's ranges (both S tiers are one: 7).
+  const rank = async (score: number) =>
+    (await asOwner<{ r: number }>(db, `select public.rate_rush_tier_rank(${score}) as r`))[0]!.r;
+  const edges: [number, number][] = [[1, 1], [49, 1], [50, 2], [59, 2], [60, 3], [69, 3], [70, 4], [79, 4], [80, 5], [89, 5], [90, 6], [95, 6], [96, 7], [100, 7]];
+  for (const [score, r] of edges) assertEquals(await rank(score), r, `score ${score}`);
+
+  await seedPool(db, 30);
+  const [daily] = await asUser<{ day: string; game_ids: number[] }>(db, ME, 'select day, game_ids from public.rate_rush_daily_today()');
+  const ids = daily!.game_ids.map(Number);
+  // Frozen with the set: no GamerCred ratings, so the tier of IGDB's 70 (B).
+  assertEquals((await asOwner<{ t: number }>(db, `select crowd_tier as t from public.rate_rush_daily_targets where game_id = ${ids[0]}`))[0]!.t, 4);
+  await asOwner(db, `update public.rate_rush_daily_targets set crowd = 87, crowd_tier = 5 where game_id = ${ids[0]}`); // A
+  await asOwner(db, `update public.rate_rush_daily_targets set crowd = 92, crowd_tier = 6 where game_id in (${ids[1]}, ${ids[2]}, ${ids[3]})`); // A+
+  const guess = async (gameId: number, tier: number) =>
+    (await asUser<{ points: number; crowd: number }>(db, ME, 'select points, crowd from public.rate_rush_guess($1, $2::smallint)', [gameId, tier]))[0]!;
+  assertEquals(await guess(ids[0]!, 5), { points: 100, crowd: 87 }); // A, spot on
+  assertEquals((await guess(ids[1]!, 7)).points, 40); // S: one tier off A+
+  assertEquals((await guess(ids[2]!, 4)).points, 0); // B: two off
+  await assertRejects(() => guess(ids[3]!, 8)); // no such tier
+  await assertRejects(() => guess(ids[3]!, 0));
+});
+
+Deno.test('Guess the Crowd crowd tier (000069): the most rated tier from 10 ratings, ties to the average, else the average', async () => {
+  const db = await freshDb({ through: 69 });
+  const users = Array.from({ length: 12 }, (_, i) => `00000000-0000-0000-0000-0000000002${String(i).padStart(2, '0')}`);
+  await asOwner(db, `insert into auth.users (id) select unnest(array['${users.join("','")}']::uuid[])`);
+  await asOwner(db, `insert into public.profiles (id, username) select u, 'p' || right(u::text, 3) from unnest(array['${users.join("','")}']::uuid[]) u`);
+  const rateAll = async (gameId: number, scores: number[]) => {
+    for (const [i, score] of scores.entries()) await rateDirect(db, users[i]!, gameId, score);
+  };
+  const tier = async (gameId: number, crowd: number) =>
+    (await asOwner<{ t: number }>(db, `select private.rate_rush_crowd_tier(${gameId}, ${crowd}) as t`))[0]!.t;
+
+  // 9 ratings: too few, the average's tier.
+  await rateAll(1, [100, 100, 100, 98, 97, 40, 40, 40, 40]);
+  assertEquals(await tier(1, 73), 4);
+  // 10: five S beat the average (B).
+  await rateAll(1, [100, 100, 100, 98, 97, 40, 40, 40, 40, 85]);
+  assertEquals(await tier(1, 74), 7);
+  // A 5–5 tie of S and C: the one nearer the average's tier.
+  await rateAll(2, [100, 100, 100, 100, 100, 65, 65, 65, 65, 65]);
+  assertEquals(await tier(2, 82), 7); // A: S is two away, C three
+  assertEquals(await tier(2, 72), 3); // B: C is one away
+  // Equally near: the higher one.
+  await rateAll(3, [92, 92, 92, 92, 92, 75, 75, 75, 75, 75]);
+  assertEquals(await tier(3, 84), 6); // A: A+ and B both one away
+});

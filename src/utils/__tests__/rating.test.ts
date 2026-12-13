@@ -26,6 +26,7 @@ import {
   tierToNumeric,
   toStoredRating,
   type StoredRating,
+  mostRatedTier,
 } from '@/utils/rating';
 
 describe('rubric integrity', () => {
@@ -352,5 +353,30 @@ describe('tierHistogram', () => {
     expect(h.at(-1)).toEqual({ tier: 'S', count: 5, perfect: 3 });
     expect(h.find((b) => b.tier === 'A+')).toEqual({ tier: 'A+', count: 1, perfect: 0 });
     expect(h[0]).toEqual({ tier: 'F', count: 4, perfect: 0 });
+  });
+});
+
+describe('mostRatedTier (mirrors private.rate_rush_crowd_tier, 000069)', () => {
+  const dist = (scores: number[]) => {
+    const counts = Array.from({ length: 100 }, () => 0);
+    for (const s of scores) counts[s - 1]! += 1;
+    return counts;
+  };
+  const avg = (scores: number[]) => scores.reduce((a, b) => a + b, 0) / scores.length;
+  const check = (scores: number[], average = avg(scores)) => mostRatedTier(dist(scores), average)?.tier ?? null;
+
+  it('needs 10 ratings', () => {
+    expect(check([100, 100, 100, 98, 97, 40, 40, 40, 40])).toBeNull();
+  });
+  it('picks the tier most players gave, even when the average is lower', () => {
+    const scores = [100, 100, 100, 98, 97, 40, 40, 40, 40, 85];
+    expect(check(scores, 74)).toBe('S');
+    expect(mostRatedTier(dist(scores), 74)).toEqual({ tier: 'S', count: 5, total: 10 });
+  });
+  it('breaks ties towards the average, then upwards', () => {
+    const split = [100, 100, 100, 100, 100, 65, 65, 65, 65, 65];
+    expect(check(split, 82)).toBe('S');
+    expect(check(split, 72)).toBe('C');
+    expect(check([92, 92, 92, 92, 92, 75, 75, 75, 75, 75], 84)).toBe('A+');
   });
 });

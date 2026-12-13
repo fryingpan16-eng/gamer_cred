@@ -50,6 +50,8 @@ export type QuickRatingProps = {
   gameName?: string;
   /** Show the tier badge beside the control (off where the tier is shown separately, e.g. the game page). */
   showTierBadge?: boolean;
+  /** Tier scale with a single S chip (Tier Rush): both S tiers are 5★, so only the perfect S is offered. */
+  oneS?: boolean;
   className?: string;
 };
 
@@ -259,6 +261,7 @@ export function QuickRating({
   scale: scaleProp,
   gameName,
   showTierBadge = true,
+  oneS = false,
   className,
 }: QuickRatingProps) {
   const themeColors = useThemeColors();
@@ -267,7 +270,7 @@ export function QuickRating({
   const [preview, setPreview] = useState<RatingInput | null>(null);
   const dims = SIZES[size];
   const interactive = !readOnly && onChange !== undefined;
-  const shown = quickRatingInScale(value, scale);
+  const shown = quickRatingInScale(value, scale, oneS);
   const label = gameName ? `Your rating for ${gameName}` : 'Your rating';
 
   const commit = (next: StoredRating | null) => {
@@ -276,7 +279,7 @@ export function QuickRating({
   };
 
   const onKeyDown = (e: WebKeyEvent) => {
-    const outcome = quickRatingKey(e.key, scale, value, preview);
+    const outcome = quickRatingKey(e.key, scale, value, preview, oneS);
     if (outcome.kind === 'ignore') return;
     e.preventDefault();
     if (outcome.kind === 'preview') setPreview(outcome.input);
@@ -326,7 +329,7 @@ export function QuickRating({
     );
   }
 
-  const options = quickRatingDisplayOrder(scale);
+  const options = quickRatingDisplayOrder(scale, oneS);
   const highlighted = preview ?? shown;
 
   const control =
@@ -386,7 +389,7 @@ export function QuickRating({
               dimmed={shown !== null || preview !== null}
               width={dims.chip}
               height={dims.height}
-              onPress={interactive ? () => commit(nextRatingForTap(value, input)) : undefined}
+              onPress={interactive ? () => commit(nextRatingForTap(value, input, oneS)) : undefined}
             >
               {text}
             </Chip>
@@ -407,7 +410,7 @@ export function QuickRating({
         onAccessibilityAction={(e) => {
           if (!interactive) return;
           const delta = e.nativeEvent.actionName === 'increment' ? 1 : -1;
-          commit(toStoredRating(stepRating(scale, shown, delta)));
+          commit(toStoredRating(stepRating(scale, shown, delta, oneS)));
         }}
         className="flex-row flex-wrap"
       >

@@ -1,13 +1,17 @@
+import { RATING_TIERS } from '@/constants/ratingRubric';
 import {
   biggestDisagreement,
   clampScore,
   crowdVerdict,
   friendMatches,
+  GUESS_TIERS,
   guessPoints,
   headToHead,
   HOME_CARD_BLURB,
   homeCardLine,
   guessVerdict,
+  rankTier,
+  tierRank,
   isHotTake,
   isRateRushGameId,
   isPlayableListSize,
@@ -195,11 +199,28 @@ describe('badges (000058)', () => {
 
 describe('Guess the Crowd', () => {
   it('scores like the server: 100 spot on, 2 off per point', () => {
-    expect(guessPoints(70, 70)).toBe(100);
-    expect(guessPoints(60, 70)).toBe(80);
-    expect(guessPoints(100, 30)).toBe(0);
+    // Guess the tier (000069): ranks 1 F … 7 S.
+    expect(guessPoints(5, 5)).toBe(100); // A
+    expect(guessPoints(6, 5)).toBe(40); // A+: one tier off
+    expect(guessPoints(4, 5)).toBe(40);
+    expect(guessPoints(7, 5)).toBe(0);
+    expect(guessPoints(7, tierRank(100))).toBe(100); // the perfect S is the S
+    expect(guessPoints(1, tierRank(12))).toBe(100); // F
     expect(guessVerdict(100)).toBe('Spot on!');
+    expect(guessVerdict(40)).toBe('One tier off');
     expect(guessVerdict(0)).toBe('Missed it');
+    expect(rankTier(7)).toBe('S');
+    expect(rankTier(1)).toBe('F');
+  });
+
+  it('uses the rubric\'s tier ranges (the SQL rate_rush_tier_rank mirrors them, test-enforced there)', () => {
+    for (const t of RATING_TIERS.filter((t) => t.tier !== 'S**')) {
+      expect(rankTier(tierRank(t.min))).toBe(t.tier);
+      expect(rankTier(tierRank(t.max))).toBe(t.tier);
+    }
+    expect(GUESS_TIERS).toHaveLength(7);
+    // The SQL edges (000069): 96 S, 90 A+, 80 A, 70 B, 60 C, 50 D, else F.
+    expect([96, 90, 80, 70, 60, 50, 1].map(tierRank)).toEqual([7, 6, 5, 4, 3, 2, 1]);
   });
 
   it('counts down to midnight UTC', () => {

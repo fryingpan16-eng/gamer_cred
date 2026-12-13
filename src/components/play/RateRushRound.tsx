@@ -495,6 +495,8 @@ function RateRushCard({
                 scale={game}
                 gameName={name}
                 showTierBadge={game === 'stars'}
+                // Tier Rush: one S (both S tiers are 5★); it's the perfect S, as 5★ is in Star Rush.
+                oneS={game === 'tier'}
               />
             )}
             {existing && !reveal ? (

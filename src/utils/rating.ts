@@ -344,6 +344,36 @@ export function tierHistogram(countsByNumeric: readonly number[]): { tier: TierC
     .reverse();
 }
 
+/** Ratings a game needs before its most rated tier counts (000069). */
+export const MOST_RATED_MIN = 10;
+
+/**
+ * The tier most players gave a game (the mode, the perfect S counted as S),
+ * once it has MOST_RATED_MIN ratings; else null. Ties go to the tier nearest
+ * the average's, then the higher one. Mirrors private.rate_rush_crowd_tier
+ * (000069), Guess the Crowd's answer.
+ */
+export function mostRatedTier(
+  countsByNumeric: readonly number[],
+  average: number | null,
+): { tier: TierCode; count: number; total: number } | null {
+  const buckets = tierHistogram(countsByNumeric); // F → S
+  const total = buckets.reduce((sum, b) => sum + b.count, 0);
+  if (total < MOST_RATED_MIN || average === null) return null;
+  const avgTier = numericToTier(Math.min(NUMERIC_MAX, Math.max(NUMERIC_MIN, Math.round(average))));
+  const avgRank = buckets.findIndex((b) => b.tier === (avgTier === 'S**' ? 'S' : avgTier));
+  let best = 0;
+  buckets.forEach((b, i) => {
+    const top = buckets[best]!;
+    if (
+      b.count > top.count ||
+      (b.count === top.count && (Math.abs(i - avgRank) < Math.abs(best - avgRank) || (Math.abs(i - avgRank) === Math.abs(best - avgRank) && i > best)))
+    )
+      best = i;
+  });
+  return { tier: buckets[best]!.tier, count: buckets[best]!.count, total };
+}
+
 export function bucketByTier(countsByNumeric: readonly number[]): { tier: TierCode; count: number }[] {
   return RATING_TIERS.map((t) => {
     let count = 0;

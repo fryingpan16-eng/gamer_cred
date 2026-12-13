@@ -450,9 +450,9 @@ export type Database = {
       };
       /** Each daily game's frozen crowd number. Readable once you've guessed it, or the day after. */
       rate_rush_daily_targets: {
-        Row: { day: string; game_id: number; crowd: number; crowd_count: number; source: 'gamercred' | 'igdb' };
-        Insert: { day: string; game_id: number; crowd: number; crowd_count?: number; source: 'gamercred' | 'igdb' };
-        Update: { crowd?: number };
+        Row: { day: string; game_id: number; crowd: number; crowd_count: number; source: 'gamercred' | 'igdb'; crowd_tier: number };
+        Insert: { day: string; game_id: number; crowd: number; crowd_count?: number; source: 'gamercred' | 'igdb'; crowd_tier?: number };
+        Update: { crowd?: number; crowd_tier?: number };
         Relationships: [];
       };
       /** Guess the Crowd (migration 000056): final; the server sets day and points. Owner-only. */
@@ -1103,7 +1103,7 @@ export type Database = {
       rate_rush_daily_today: { Args: Record<string, never>; Returns: Database['public']['Tables']['rate_rush_daily']['Row'] | null };
       rate_rush_guess: {
         Args: { p_game_id: number; p_guess: number };
-        Returns: { game_id: number; guess: number; points: number; crowd: number; crowd_count: number; source: 'gamercred' | 'igdb' }[];
+        Returns: { game_id: number; guess: number; points: number; crowd: number; crowd_count: number; source: 'gamercred' | 'igdb'; crowd_tier: number }[];
       };
       /** You + friends' totals for a day; empty until you've guessed every game. */
       rate_rush_daily_board: {

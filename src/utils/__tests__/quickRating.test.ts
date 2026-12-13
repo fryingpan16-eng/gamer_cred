@@ -76,3 +76,20 @@ describe('quick rating rules (any scale)', () => {
     expect(parseNumericField('')).toBeNull();
   });
 });
+
+describe('one S (Tier Rush)', () => {
+  it('offers a single S chip, the perfect S (100, the same as 5 stars)', () => {
+    expect(quickRatingDisplayOrder('tier', true).map((o) => o.value)).toEqual(['S**', 'A+', 'A', 'B', 'C', 'D', 'F']);
+    expect(quickRatingOptions('tier', true)).toHaveLength(7);
+    expect(quickRatingOptions('stars', true)).toHaveLength(10); // other scales are unchanged
+    expect(toStoredRating({ scale: 'tier', value: 'S**' }).numeric).toBe(toStoredRating({ scale: 'stars', value: 5 }).numeric);
+  });
+
+  it('shows a 96–99 rating on that S, and steps from it like the S', () => {
+    const ninetySeven = toStoredRating({ scale: 'numeric', value: 97 });
+    expect(quickRatingInScale(ninetySeven, 'tier', true)).toEqual({ scale: 'tier', value: 'S**' });
+    expect(quickRatingInScale(ninetySeven, 'tier')).toEqual({ scale: 'tier', value: 'S' });
+    expect(stepRating('tier', { scale: 'tier', value: 'S' }, -1, true)).toEqual({ scale: 'tier', value: 'A+' });
+    expect(stepRating('tier', { scale: 'tier', value: 'A+' }, 1, true)).toEqual({ scale: 'tier', value: 'S**' });
+  });
+});

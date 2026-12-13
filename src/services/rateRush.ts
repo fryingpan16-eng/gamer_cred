@@ -233,11 +233,13 @@ export async function fetchDailySet(): Promise<DailySet | null> {
 
 export type CrowdGuess = {
   gameId: number;
-  /** Your guess, 10–100 (½★–5★). */
+  /** Your tier guess as a rank (000069): 1 F … 7 S (`rankTier`). */
   guess: number;
   points: number;
-  /** The frozen target, 1–100. */
+  /** The frozen crowd number, 1–100 (the average). */
   crowd: number | null;
+  /** The frozen crowd tier, the answer (000069): 1 F … 7 S; the most rated tier from 10 GamerCred ratings. */
+  crowdTier: number | null;
   crowdCount: number;
   source: 'gamercred' | 'igdb' | null;
 };
@@ -249,7 +251,7 @@ export async function fetchMyGuesses(userId: string, day: string): Promise<Crowd
   if (guesses.data.length === 0) return [];
   const targets = await supabase
     .from('rate_rush_daily_targets')
-    .select('game_id, crowd, crowd_count, source')
+    .select('game_id, crowd, crowd_count, source, crowd_tier')
     .eq('day', day)
     .in(
       'game_id',
@@ -264,6 +266,7 @@ export async function fetchMyGuesses(userId: string, day: string): Promise<Crowd
       guess: g.guess,
       points: g.points,
       crowd: t?.crowd ?? null,
+      crowdTier: t?.crowd_tier ?? null,
       crowdCount: t?.crowd_count ?? 0,
       source: t?.source ?? null,
     };
@@ -276,7 +279,7 @@ export async function guessTheCrowd(gameId: number, guess: number): Promise<Crow
   if (error) fail(error, 'Could not save your guess.');
   const row = data[0];
   if (!row) throw new RateRushError('Could not save your guess.', null);
-  return { gameId: Number(row.game_id), guess: row.guess, points: row.points, crowd: row.crowd, crowdCount: row.crowd_count, source: row.source };
+  return { gameId: Number(row.game_id), guess: row.guess, points: row.points, crowd: row.crowd, crowdTier: row.crowd_tier, crowdCount: row.crowd_count, source: row.source };
 }
 
 export type BoardRow = { userId: string; username: string; avatarUrl: string | null; points: number; guessed: number; isMe: boolean };

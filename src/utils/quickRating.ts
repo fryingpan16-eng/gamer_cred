@@ -18,8 +18,20 @@ import {
 
 import { storedRatingInScale, toStoredRating, type RatingInput, type StoredRating } from './rating';
 
+/**
+ * One S (Tier Rush): the 96–99 S and the perfect S are both 5★, so only one S
+ * chip is offered, the perfect S (100, the same as 5★ in Star Rush). A 96–99
+ * rating shows on it.
+ */
+const isPlainS = (o: RatingInput) => o.scale === 'tier' && o.value === 'S';
+
 /** Every value the scale can take, WORST → BEST. */
-export function quickRatingOptions(scale: RatingScale): RatingInput[] {
+export function quickRatingOptions(scale: RatingScale, oneS = false): RatingInput[] {
+  const options = allOptions(scale);
+  return oneS ? options.filter((o) => !isPlainS(o)) : options;
+}
+
+function allOptions(scale: RatingScale): RatingInput[] {
   switch (scale) {
     case 'numeric':
       return Array.from({ length: NUMERIC_MAX - NUMERIC_MIN + 1 }, (_, i) => ({ scale: 'numeric', value: NUMERIC_MIN + i }));
@@ -39,8 +51,8 @@ export function quickRatingOptions(scale: RatingScale): RatingInput[] {
  * Chip scales are laid out like the review form: tiers and rounded best-first
  * (left → right), stars worst-first. Numeric is a number field, not chips.
  */
-export function quickRatingDisplayOrder(scale: RatingScale): RatingInput[] {
-  const options = quickRatingOptions(scale);
+export function quickRatingDisplayOrder(scale: RatingScale, oneS = false): RatingInput[] {
+  const options = quickRatingOptions(scale, oneS);
   return scale === 'tier' || scale === 'rounded' ? options.reverse() : options;
 }
 
@@ -48,13 +60,14 @@ const sameInput = (a: RatingInput | null, b: RatingInput | null) =>
   a !== null && b !== null && a.scale === b.scale && String(a.value) === String(b.value);
 
 /** The viewer's rating expressed in `scale` (a review rated 92 shows as "A+", 4.5★, 9/10 or 92). */
-export function quickRatingInScale(value: StoredRating | null, scale: RatingScale): RatingInput | null {
-  return value === null ? null : storedRatingInScale(value, scale);
+export function quickRatingInScale(value: StoredRating | null, scale: RatingScale, oneS = false): RatingInput | null {
+  const input = value === null ? null : storedRatingInScale(value, scale);
+  return oneS && input !== null && isPlainS(input) ? { scale: 'tier', value: 'S**' } : input;
 }
 
 /** Tapping the value already shown clears the rating; any other value sets it. */
-export function nextRatingForTap(current: StoredRating | null, tapped: RatingInput): StoredRating | null {
-  return sameInput(quickRatingInScale(current, tapped.scale), tapped) ? null : toStoredRating(tapped);
+export function nextRatingForTap(current: StoredRating | null, tapped: RatingInput, oneS = false): StoredRating | null {
+  return sameInput(quickRatingInScale(current, tapped.scale, oneS), tapped) ? null : toStoredRating(tapped);
 }
 
 export type KeyOutcome =
@@ -66,9 +79,10 @@ export type KeyOutcome =
   | { kind: 'ignore' };
 
 /** One step better (+1) or worse (-1) than `from`; from nothing, the first step lands on the worst value. */
-export function stepRating(scale: RatingScale, from: RatingInput | null, delta: 1 | -1): RatingInput {
-  const options = quickRatingOptions(scale);
-  const index = from === null ? -1 : options.findIndex((o) => sameInput(o, from));
+export function stepRating(scale: RatingScale, from: RatingInput | null, delta: 1 | -1, oneS = false): RatingInput {
+  const options = quickRatingOptions(scale, oneS);
+  const at = from !== null && oneS && isPlainS(from) ? ({ scale: 'tier', value: 'S**' } as const) : from;
+  const index = at === null ? -1 : options.findIndex((o) => sameInput(o, at));
   const next = index === -1 ? 0 : Math.min(options.length - 1, Math.max(0, index + delta));
   return options[next]!;
 }
@@ -78,19 +92,25 @@ export function stepRating(scale: RatingScale, from: RatingInput | null, delta: 
  * out; Home/End = worst/best; Enter/Space sets the preview; Delete/Backspace
  * clears; Escape drops the preview.
  */
-export function quickRatingKey(key: string, scale: RatingScale, current: StoredRating | null, preview: RatingInput | null): KeyOutcome {
-  const base = preview ?? quickRatingInScale(current, scale);
+export function quickRatingKey(
+  key: string,
+  scale: RatingScale,
+  current: StoredRating | null,
+  preview: RatingInput | null,
+  oneS = false,
+): KeyOutcome {
+  const base = preview ?? quickRatingInScale(current, scale, oneS);
   const bestOnLeft = scale === 'tier' || scale === 'rounded';
-  const options = quickRatingOptions(scale);
+  const options = quickRatingOptions(scale, oneS);
   switch (key) {
     case 'ArrowUp':
-      return { kind: 'preview', input: stepRating(scale, base, 1) };
+      return { kind: 'preview', input: stepRating(scale, base, 1, oneS) };
     case 'ArrowDown':
-      return { kind: 'preview', input: stepRating(scale, base, -1) };
+      return { kind: 'preview', input: stepRating(scale, base, -1, oneS) };
     case 'ArrowRight':
-      return { kind: 'preview', input: stepRating(scale, base, bestOnLeft ? -1 : 1) };
+      return { kind: 'preview', input: stepRating(scale, base, bestOnLeft ? -1 : 1, oneS) };
     case 'ArrowLeft':
-      return { kind: 'preview', input: stepRating(scale, base, bestOnLeft ? 1 : -1) };
+      return { kind: 'preview', input: stepRating(scale, base, bestOnLeft ? 1 : -1, oneS) };
     case 'Home':
       return { kind: 'preview', input: options[0]! };
     case 'End':
