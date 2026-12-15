@@ -142,6 +142,7 @@ function RootNavigator() {
           <Stack.Screen name="stats" options={{ title: 'Stats' }} />
           <Stack.Screen name="play/[game]" options={{ title: 'Rate Rush' }} />
           <Stack.Screen name="play/guess" options={{ title: 'Guess the Crowd' }} />
+          <Stack.Screen name="play/tier-drop" options={{ title: 'Tier Drop' }} />
           <Stack.Screen name="play/challenge/[id]" options={{ title: 'Challenge' }} />
           <Stack.Screen name="play/list/[id]" options={{ title: 'Community game' }} />
           <Stack.Screen name="play/results/[id]" options={{ title: 'Results' }} />

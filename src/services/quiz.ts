@@ -21,6 +21,9 @@ const gameRef = z.object({ id, name: z.string() });
 export type QuizGameRef = z.infer<typeof gameRef>;
 
 const year = z.number().nullable();
+/** Tier Ladder's answers (000070). */
+const ladderMove = z.enum(['higher', 'same', 'lower']);
+export type LadderMove = z.infer<typeof ladderMove>;
 const gameOrNull = z.number().int().positive().nullable();
 const industryQuestion = z.discriminatedUnion('type', [
   z.object({ type: z.literal('owner'), studio: z.string(), known_for: z.string().nullable(), choices: z.array(z.string()) }),
@@ -65,6 +68,15 @@ const questionSchemas = {
   sales: industryQuestion,
   credits: industryQuestion,
   industry: industryQuestion,
+  // Tier quizzes (000070). Only Tier Ladder's first card shows its starting tier.
+  odd_tier: z.object({ games: z.array(gameRef), choices: z.array(id) }),
+  ladder: z.object({
+    from: gameRef,
+    game: gameRef,
+    choices: z.array(ladderMove),
+    from_tier: z.number().int().optional(),
+    from_crowd: z.coerce.number().optional(),
+  }),
 } as const;
 
 const revealSchemas = {
@@ -82,6 +94,8 @@ const revealSchemas = {
   sales: industryReveal,
   credits: industryReveal,
   industry: industryReveal,
+  odd_tier: z.object({ answers: z.array(id), tier: z.number().int(), odd_tier: z.number().int() }),
+  ladder: z.object({ answers: z.array(ladderMove), tier: z.number().int(), crowd: z.coerce.number() }),
 } as const;
 
 export type QuizQuestion<K extends QuizKind = QuizKind> = z.infer<(typeof questionSchemas)[K]>;

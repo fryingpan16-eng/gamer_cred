@@ -19,13 +19,13 @@ import { toggleInOrder, ZOOM_MAX_HINTS, zoomOffset, zoomPoints, zoomScale } from
 type Games = ReadonlyMap<number, IgdbGameResult> | undefined;
 type Common = { answer: QuizAnswer | undefined; busy: boolean; onAnswer: (value: Json) => void };
 
-const LockIn = ({ disabled, onPress }: { disabled: boolean; onPress: () => void }) => (
+export const LockIn = ({ disabled, onPress }: { disabled: boolean; onPress: () => void }) => (
   <View className="flex-row">
     <RetroGamingPCButton variant="save" label="Lock in" disabled={disabled} onPress={onPress} />
   </View>
 );
 
-function Result({ answer, extra }: { answer: QuizAnswer; extra?: string }) {
+export function Result({ answer, extra }: { answer: QuizAnswer; extra?: string }) {
   return (
     <View className="flex-row flex-wrap items-center gap-2" accessibilityLiveRegion="polite">
       <RetroGamingPCBadge label={`${answer.correct ? 'Right!' : 'Not quite'} · +${answer.points ?? 0}`} variant={answer.correct ? 'published' : 'neutral'} />
@@ -34,10 +34,10 @@ function Result({ answer, extra }: { answer: QuizAnswer; extra?: string }) {
   );
 }
 
-const mark = (right: boolean, picked: boolean) => (right ? '✓ ' : picked ? '✗ ' : '');
+export const mark = (right: boolean, picked: boolean) => (right ? '✓ ' : picked ? '✗ ' : '');
 
 /** A choice button that shows ✓ / ✗ once answered. */
-function Choice({ label, selected, right, done, onPress, busy }: { label: string; selected: boolean; right: boolean; done: boolean; onPress: () => void; busy: boolean }) {
+export function Choice({ label, selected, right, done, onPress, busy }: { label: string; selected: boolean; right: boolean; done: boolean; onPress: () => void; busy: boolean }) {
   return (
     <RetroGamingPCButton
       variant={done ? (right ? 'save' : 'default') : selected ? 'primary' : 'default'}

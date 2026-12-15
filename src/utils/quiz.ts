@@ -89,7 +89,25 @@ export const INDUSTRY_QUIZZES: readonly QuizInfo[] = [
   },
 ];
 
-const ALL_QUIZZES = [...QUIZZES, ...INDUSTRY_QUIZZES];
+/** The tier quizzes (migration 000070), in the Play tab's Tier games panel with Tier Drop. */
+export const TIER_QUIZZES: readonly QuizInfo[] = [
+  {
+    id: 'odd_tier',
+    name: 'Odd Tier Out',
+    blurb: 'Three games share a crowd tier. Spot the one that doesn’t.',
+    how: '100 points for the odd one out. It gets harder: from question 6 the odd one is just one tier away.',
+    icon: 'layers-outline',
+  },
+  {
+    id: 'ladder',
+    name: 'Tier Ladder',
+    blurb: 'Is the next game’s crowd tier higher, the same or lower?',
+    how: '100 points for each right call. Each answer shows the tier you climb from next.',
+    icon: 'stairs',
+  },
+];
+
+const ALL_QUIZZES = [...QUIZZES, ...INDUSTRY_QUIZZES, ...TIER_QUIZZES];
 
 export function quizInfo(kind: QuizKind): QuizInfo {
   return ALL_QUIZZES.find((q) => q.id === kind)!;

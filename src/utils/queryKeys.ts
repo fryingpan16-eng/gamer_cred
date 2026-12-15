@@ -199,6 +199,14 @@ export const queryKeys = {
     round: (userId: string, ceremony: string) => [...queryKeys.awards.all(), 'round', userId, ceremony] as const,
     answers: (userId: string, roundId: string) => [...queryKeys.awards.all(), 'answers', userId, roundId] as const,
   },
+  /** Tier Drop (000070): your boards (Daily / practice), the Play tile's status and the Daily's friends board. */
+  tierDrop: {
+    all: () => [...queryKeys.all, 'tierDrop'] as const,
+    byUser: (userId: string) => [...queryKeys.tierDrop.all(), userId] as const,
+    status: (userId: string) => [...queryKeys.tierDrop.byUser(userId), 'status'] as const,
+    board: (userId: string, kind: string) => [...queryKeys.tierDrop.byUser(userId), 'board', kind] as const,
+    leaderboard: (userId: string, day: string) => [...queryKeys.tierDrop.byUser(userId), 'leaderboard', day] as const,
+  },
   /** The quiz games (000062): rounds and answers are the player's own; status feeds the Play tab. */
   quiz: {
     all: () => [...queryKeys.all, 'quiz'] as const,

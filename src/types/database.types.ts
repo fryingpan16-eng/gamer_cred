@@ -575,6 +575,33 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      /** Tier Drop (000070): each UTC day's Daily board, the same 8 games for everyone. */
+      tier_drop_daily: {
+        Row: { day: string; game_ids: number[]; created_at: Timestamp };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      /** Tier Drop boards (000070): written only by tier_drop_start / tier_drop_submit; the answers arrive with the score. */
+      tier_drop_boards: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: TierDropKind;
+          day: string;
+          game_ids: number[];
+          placements: number[] | null;
+          tiers: number[] | null;
+          crowds: number[] | null;
+          points: number[] | null;
+          score: number;
+          created_at: Timestamp;
+          finished_at: Timestamp | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       /** Quiz games (migration 000062): written only by quiz_start / quiz_hint / quiz_answer. `questions` never holds the answers. */
       quiz_rounds: {
         Row: {
@@ -1257,6 +1284,29 @@ export type Database = {
         Args: { p_round_id: string; p_q: number; p_answer: Json };
         Returns: Database['public']['Tables']['quiz_answers']['Row'];
       };
+      tier_drop_start: {
+        Args: { p_kind: TierDropKind };
+        Returns: Database['public']['Tables']['tier_drop_boards']['Row'] | null;
+      };
+      tier_drop_submit: {
+        Args: { p_board_id: string; p_placements: number[] };
+        Returns: Database['public']['Tables']['tier_drop_boards']['Row'];
+      };
+      tier_drop_daily_board: {
+        Args: { p_day?: string | null };
+        Returns: { user_id: string; username: string; avatar_url: string | null; score: number; is_me: boolean }[];
+      };
+      tier_drop_status: {
+        Args: Record<string, never>;
+        Returns: {
+          daily_started: boolean;
+          daily_score: number | null;
+          daily_done: boolean;
+          practice_open: boolean;
+          practice_best: number;
+          practice_played: number;
+        }[];
+      };
       quiz_status: {
         Args: Record<string, never>;
         Returns: {
@@ -1498,7 +1548,12 @@ export type QuizKind =
   | 'devpub'
   | 'sales'
   | 'credits'
-  | 'industry';
+  | 'industry'
+  // Tier quizzes (migration 000070): Odd Tier Out, Tier Ladder.
+  | 'odd_tier'
+  | 'ladder';
+/** Tier Drop boards (000070): the Daily (one a day, the same for everyone) or practice. */
+export type TierDropKind = 'daily' | 'practice';
 /** Awards Night (000064): The Game Awards / the Spike Video Game Awards. */
 export type AwardShow = 'tga' | 'spike';
 /** Cosmetic profile badges (migration 000058). */

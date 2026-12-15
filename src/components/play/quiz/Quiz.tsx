@@ -16,9 +16,11 @@ import { isIndustryQuiz, quizInfo, type QuizInfo, quizScoreLabel, QUIZZES, quizV
 
 import { IndustryQuestion } from './IndustryQuestions';
 import { OddQuestion, OrderQuestion, PlatformQuestion, StudioQuestion, ZoomQuestion } from './QuizQuestions';
+import { LadderQuestion, OddTierQuestion } from './TierQuestions';
 
 /** The games a question shows covers for (Zoom Out shows only its close-up). */
 function coverIds(q: QuizQuestion): number[] {
+  if ('from' in q) return [q.from.id, q.game.id];
   if ('items' in q) return q.items.flatMap((i) => (i.game === null ? [] : [i.game]));
   if ('games' in q) return q.games.map((g) => g.id);
   if ('game' in q) return q.game === null ? [] : [q.game];
@@ -114,6 +116,10 @@ export function Quiz({ kind }: { kind: QuizKind }) {
             <StudioQuestion {...common} question={question as QuizQuestion<'studio'>} />
           ) : kind === 'platform' ? (
             <PlatformQuestion {...common} question={question as QuizQuestion<'platform'>} />
+          ) : kind === 'odd_tier' ? (
+            <OddTierQuestion {...common} question={question as QuizQuestion<'odd_tier'>} />
+          ) : kind === 'ladder' ? (
+            <LadderQuestion {...common} question={question as QuizQuestion<'ladder'>} fromTier={ladderFrom(round, byQ, current)} />
           ) : kind === 'odd' ? (
             <OddQuestion {...common} question={question as QuizQuestion<'odd'>} />
           ) : (
@@ -138,8 +144,23 @@ export function Quiz({ kind }: { kind: QuizKind }) {
   );
 }
 
+/** Tier Ladder: the tier a card climbs from (the first card's comes with it; later ones from the answer before). */
+function ladderFrom(round: QuizRound, answers: ReadonlyMap<number, QuizAnswer>, q: number): number | null {
+  if (q === 0) {
+    const first = round.questions[0] as QuizQuestion<'ladder'>;
+    return first.from_tier ?? null;
+  }
+  const before = answers.get(q - 1)?.reveal as QuizReveal<'ladder'> | null | undefined;
+  return before?.tier ?? null;
+}
+
 /** A line per question in the results. */
 function questionLabel(question: QuizQuestion, reveal: QuizReveal | null, index: number): string {
+  if ('from' in question) return `${question.from.name} → ${question.game.name}`;
+  if ('games' in question && reveal && 'odd_tier' in reveal) {
+    const odd = question.games.find((g) => g.id === reveal.answers[0]);
+    if (odd) return `Odd one: ${odd.name}`;
+  }
   if ('type' in question) {
     if (question.type === 'sales') return question.items.map((i) => i.name).join(' vs ');
     if (question.type === 'owner' || question.type === 'country') return question.studio;
@@ -198,12 +219,22 @@ function QuizResults({
 }
 
 /** The Play tab: a set of quizzes (the six, or the Industry ones), with your best and a round you left open. */
-export function QuizzesPanel({ title = 'Quizzes', quizzes = QUIZZES }: { title?: string; quizzes?: readonly QuizInfo[] }) {
+export function QuizzesPanel({
+  title = 'Quizzes',
+  quizzes = QUIZZES,
+  lead,
+}: {
+  title?: string;
+  quizzes?: readonly QuizInfo[];
+  /** A row before the quizzes (the Tier games panel's Tier Drop). */
+  lead?: React.ReactNode;
+}) {
   const status = useQuizStatus();
   const themeColors = useThemeColors();
   return (
     <RetroGamingPCPanel title={title}>
       <View className="gap-3 md:flex-row md:flex-wrap">
+        {lead}
         {quizzes.map((quiz) => {
           const s = status.data?.find((x) => x.kind === quiz.id);
           const open = s?.openTotal ? `${s.openAnswered}/${s.openTotal}` : null;

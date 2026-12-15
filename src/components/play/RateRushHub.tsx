@@ -19,6 +19,7 @@ import { QuizzesPanel } from './quiz/Quiz';
 import { PracticeSwitch } from './PracticeMode';
 import { BadgesPanel } from './RateRushBadges';
 import { TasteTwinsPanel } from './TasteTwinsPanel';
+import { TierGamesPanel } from './TierGames';
 import { ThemedRounds } from './ThemedRounds';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -108,6 +109,7 @@ export function RateRushHub() {
         />
       </View>
 
+      <TierGamesPanel />
       <MoreGames />
       <QuizzesPanel title="Industry" quizzes={INDUSTRY_QUIZZES} />
       <QuizzesPanel />
